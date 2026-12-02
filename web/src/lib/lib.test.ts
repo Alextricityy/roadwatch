@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, daysBetween, isIsoDay, mondayOf, span, ukClock, ukDayOf, ukToday } from './dates';
-import { formatUrl, parseUrl } from './url';
+import { duration, miles } from './units';
+import { formatUrl, parseUrl, routeLink } from './url';
 import { eventLabel, titleCase, trafficManagementLabel } from './words';
 
 describe('dates', () => {
@@ -43,18 +44,42 @@ describe('dates', () => {
 
 describe('url', () => {
   it('round-trips a shared view', () => {
-    const url = formatUrl({ day: '2026-11-16', work: 'RF102BT0501000034598', view: { zoom: 13, lat: 50.63123, lon: -1.25101 } });
+    const url = formatUrl({ day: '2026-11-16', work: 'RF102BT0501000034598', route: null, view: { zoom: 13, lat: 50.63123, lon: -1.25101 } });
     expect(url).toBe('?day=2026-11-16&work=RF102BT0501000034598#map=13/50.6312/-1.251');
     const [search, hash] = url.split('#');
     expect(parseUrl(search!, `#${hash}`)).toEqual({
       day: '2026-11-16',
       work: 'RF102BT0501000034598',
+      route: null,
       view: { zoom: 13, lat: 50.6312, lon: -1.251 },
     });
   });
 
+  it('keeps a route token in the fragment, never the query', () => {
+    const url = formatUrl({ day: null, work: null, route: 'Abc123_-xyzABC123_-xy', view: { zoom: 12, lat: 50.6, lon: -1.2 } });
+    expect(url).toBe('#route=Abc123_-xyzABC123_-xy&map=12/50.6/-1.2');
+    expect(parseUrl('', `#${url.split('#')[1]}`).route).toBe('Abc123_-xyzABC123_-xy');
+    expect(routeLink('https://roadwatch.example', 'isle-of-wight-demo')).toBe('https://roadwatch.example/#route=isle-of-wight-demo');
+  });
+
   it('ignores anything malformed', () => {
-    expect(parseUrl('?day=yesterday&work=<script>', '#map=99/0/0')).toEqual({ day: null, work: null, view: null });
+    expect(parseUrl('?day=yesterday&work=<script>', '#route=../x&map=99/0/0')).toEqual({ day: null, work: null, route: null, view: null });
+  });
+});
+
+describe('units', () => {
+  it('gives distances in miles, as road signs do', () => {
+    expect(miles(17298)).toBe('11 miles');
+    expect(miles(6177)).toBe('3.8 miles');
+    expect(miles(1609.344)).toBe('1 mile');
+    expect(miles(25_000)).toBe('16 miles');
+    expect(miles(150)).toBe('0.1 miles');
+  });
+
+  it('rounds journey times like people say them', () => {
+    expect(duration(1025)).toBe('about 17 minutes');
+    expect(duration(40)).toBe('about 1 minute');
+    expect(duration(3900)).toBe('about 1 hour 5 minutes');
   });
 });
 
@@ -72,5 +97,8 @@ describe('words', () => {
     expect(titleCase('ISLE OF WIGHT COUNCIL')).toBe('Isle of Wight Council');
     expect(titleCase('STRATFORD-UPON-AVON')).toBe('Stratford-upon-Avon');
     expect(titleCase('THE STRAND')).toBe('The Strand');
+    expect(titleCase('BT')).toBe('BT');
+    expect(titleCase('SCOTTISH AND SOUTHERN POWER DISTRIBUTION (SSEPD)')).toBe('Scottish and Southern Power Distribution (SSEPD)');
+    expect(titleCase('SOUTHERN GAS NETWORKS PLC')).toBe('Southern Gas Networks Plc');
   });
 });

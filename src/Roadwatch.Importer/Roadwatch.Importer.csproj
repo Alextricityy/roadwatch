@@ -1,8 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Loads a month of the Street Manager open data archive into the database. -->
+  <!-- Loads the Street Manager open data archive, and OS Open Roads for route planning, into the database. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NetTopologySuite.IO.Esri.Shapefile" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Roadwatch.Data\Roadwatch.Data.csproj" />
     <ProjectReference Include="..\Roadwatch.ServiceDefaults\Roadwatch.ServiceDefaults.csproj" />

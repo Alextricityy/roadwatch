@@ -10,4 +10,8 @@ They hold works data only: no personal data fields.
 - `polygon-169389567.json`: a road closure on Roud Road, Godshill, whose location is a polygon. It has a start time
   and an end date with no end time.
 
+- `roads-godshill.geojson`: the 406 OS Open Roads links in a 5.5 by 4.5 km box around Godshill (British National
+  Grid, coordinates to 0.1 m), from the October 2026 release. Contains OS data © Crown copyright and database right
+  2026, Open Government Licence v3.0. Used to test routing along the A3020 through the village.
+
 To add more, copy members out of an archive zip unchanged (`unzip -p permit/2026/11.zip '<member>' > file.json`).

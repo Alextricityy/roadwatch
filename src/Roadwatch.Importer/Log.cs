@@ -5,14 +5,14 @@ namespace Roadwatch.Importer;
 /// <summary>Source-generated log messages (no boxing or formatting unless the level is on).</summary>
 internal static partial class Log
 {
-    [LoggerMessage(Level = LogLevel.Information, Message = "Using cached {Key} ({Size:N0} bytes)")]
-    public static partial void UsingCached(ILogger log, string key, long size);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Using cached {Path} ({Size:N0} bytes)")]
+    public static partial void UsingCached(ILogger log, string path, long size);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Downloading {Url}")]
     public static partial void Downloading(ILogger log, Uri url);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Saved {Key} ({Size:N0} bytes)")]
-    public static partial void Saved(ILogger log, string key, long size);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Saved {Path} ({Size:N0} bytes)")]
+    public static partial void Saved(ILogger log, string path, long size);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Import:Month must look like 2026-11, not '{Month}'.")]
     public static partial void BadMonth(ILogger log, string month);
@@ -26,4 +26,19 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Information,
         Message = "Imported {Key} ({Scope}): {Received:N0} events, {NewEvents:N0} new, {WorksChanged:N0} works changed, {Skipped:N0} skipped, in {Seconds:N1}s")]
     public static partial void Imported(ILogger log, string key, string scope, int received, int newEvents, int worksChanged, int skipped, double seconds);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No works are loaded yet, so there are no areas to import roads for. Import a month first.")]
+    public static partial void NoAreas(ILogger log);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Roads for square {Square} are already loaded")]
+    public static partial void SquareLoaded(ILogger log, string square);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Imported roads for square {Square}: {Links:N0} links in {Seconds:N1}s")]
+    public static partial void SquareImported(ILogger log, string square, int links, double seconds);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Planned the demo route '{Name}': {Km:N1} km, about {Minutes:N0} minutes")]
+    public static partial void DemoPlanned(ILogger log, string name, double km, double minutes);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped the demo route: {Reason}")]
+    public static partial void DemoSkipped(ILogger log, string reason);
 }

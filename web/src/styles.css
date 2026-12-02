@@ -359,3 +359,133 @@ a { color: inherit; text-underline-offset: 0.15em; }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
+
+/* Routes. Your route is the usual map blue, clear of the red impact ramp. */
+
+:root { --route: #1f5bd8; --danger: #b0172a; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.btn--primary { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.btn--primary:hover { background: var(--ink); box-shadow: inset 0 -3px 0 var(--sign); }
+.btn--primary:disabled { background: var(--muted); border-color: var(--muted); cursor: not-allowed; box-shadow: none; }
+.btn--danger { border-color: var(--danger); color: var(--danger); }
+.btn--danger:hover { background: var(--danger); color: var(--paper); }
+
+.link-btn {
+  padding: 0.2rem 0.1rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+.link-btn:hover { color: var(--ink); text-decoration-thickness: 2px; }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+
+.routes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 0 1rem 0.9rem;
+}
+.routes > a { font-weight: 650; }
+.routes__mine { flex-basis: 100%; display: grid; gap: 0.15rem; font-size: var(--step--1); }
+.routes__mine ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; }
+.routes .notice { flex-basis: 100%; margin: 0; }
+
+.routehead { display: grid; gap: 0.55rem; padding: 0 1rem 0.9rem; }
+.routehead__title { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.routehead h2 { font-size: var(--step-2); font-weight: 750; line-height: 1.15; color: var(--ink); letter-spacing: -0.01em; }
+.routehead h2::before {
+  content: '';
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.3rem;
+  margin-right: 0.45rem;
+  border-radius: 2px;
+  background: var(--route);
+  vertical-align: 0.3em;
+}
+.routehead .notice, .draw .notice { margin: 0; }
+.confirm { display: grid; gap: 0.5rem; padding: 0.7rem 0.85rem; border: 2px solid var(--danger); border-radius: 6px; }
+
+.draw { display: grid; gap: 0.7rem; padding: 0 1rem 1.25rem; align-content: start; }
+.draw h2 { font-size: var(--step-2); font-weight: 750; color: var(--ink); }
+.draw h2:focus { outline: none; }
+.draw__status { min-height: 1.45em; }
+
+.points { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.points li { display: flex; align-items: center; gap: 0.6rem; }
+.points li .link-btn { margin-left: auto; font-size: var(--step--1); }
+
+.field { display: grid; gap: 0.25rem; font-weight: 650; }
+.field input {
+  padding: 0.5rem 0.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+}
+
+/* Numbered route points: on the map (MapLibre markers) and in the drawing panel. */
+.waypoint {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--route);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  color: var(--paper);
+  font-size: 0.75rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.waypoint.is-start, .waypoint.is-end { background: var(--ink); }
+.maplibregl-marker.waypoint { cursor: default; }
+.maplibregl-marker.waypoint.maplibregl-marker-draggable { cursor: grab; }
+
+.map-hint {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.4rem 0.8rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--sign);
+  color: var(--ink);
+  font-weight: 650;
+  pointer-events: none;
+}
+
+.swatch.is-route { height: 0.3rem; border-radius: 2px; background: var(--route); box-shadow: none; }
+
+/* On a route the list reads as a journey: distance in on the left. */
+.work--along { grid-template-columns: 3.6rem 1fr; column-gap: 0.6rem; }
+.work--along > :not(.work__along) { grid-column: 2; }
+.work__along {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  align-self: start;
+  padding-top: 0.1rem;
+  color: var(--route);
+  font-size: var(--step--1);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}

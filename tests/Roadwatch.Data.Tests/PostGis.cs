@@ -8,7 +8,7 @@ namespace Roadwatch.Data.Tests;
 public sealed class PostGis : IAsyncLifetime
 {
     // Same image as the AppHost.
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgis/postgis:17-3.6").Build();
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("pgrouting/pgrouting:17-3.5-3.8.0").Build();
 
     public async ValueTask InitializeAsync()
     {
@@ -29,7 +29,7 @@ public sealed class PostGis : IAsyncLifetime
     public async Task ResetAsync()
     {
         await using var db = NewDb();
-        await db.Database.ExecuteSqlRawAsync("TRUNCATE events, works, work_states");
+        await db.Database.ExecuteSqlRawAsync("TRUNCATE events, works, work_states, routes, road_links, road_nodes, road_squares");
     }
 
     public static IngestItem Item(string fixture)

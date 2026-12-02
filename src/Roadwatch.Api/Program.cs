@@ -1,7 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using Roadwatch.Core.StreetManager;
+using Roadwatch.Api;
 using Roadwatch.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -10,36 +11,45 @@ builder.AddRoadwatchDb();
 builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
 
+// Planning runs a shortest-path search and saving writes a row, both for anyone: limit them per client.
+// (Behind the VPS's reverse proxy this needs the forwarded client address; that comes with the deploy, milestone 4.)
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("plan", ctx => PerClient(ctx, 60, TimeSpan.FromMinutes(1)));
+    o.AddPolicy("save", ctx => PerClient(ctx, 20, TimeSpan.FromHours(1)));
+});
+
 var app = builder.Build();
 
 // One instance on one VPS, so the API applies migrations itself before serving (the importer waits for it).
 await using (var scope = app.Services.CreateAsyncScope())
     await scope.ServiceProvider.GetRequiredService<RoadwatchDb>().Database.MigrateAsync();
 
+app.UseRateLimiter();
 app.MapDefaultEndpoints();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
 var api = app.MapGroup("/api");
 
-api.MapGet("/summary", (WorkQueries q, CancellationToken ct) => q.SummaryAsync(ct))
-   .WithSummary("How much data is loaded: events, works and the newest event time.");
+api.MapGet("/summary", async (WorkQueries q, RouteStore routes, CancellationToken ct) =>
+    {
+        var s = await q.SummaryAsync(ct);
+        var demo = await routes.IdAsync(DemoRoute.Token, ct) is null ? null : new { token = DemoRoute.Token, name = DemoRoute.Name };
+        return Results.Ok(new { s.Events, s.Works, s.LatestEvent, s.Authorities, DemoRoute = demo });
+    })
+   .WithSummary("What's loaded: events, works, the newest event, each area with data, and the demo route if there is one.");
 
 api.MapGet("/works", async (string bbox, DateOnly? date, int? limit, WorkQueries q, TimeProvider clock, CancellationToken ct) =>
-    {
-        if (!LonLatBounds.TryParse(bbox, out var bounds)) return BadBbox();
-        var works = await q.InBoundsOnDayAsync(bounds, date ?? UkToday(clock), limit ?? 500, ct);
-        return Results.Text(new JsonObject
-        {
-            ["type"] = "FeatureCollection",
-            ["features"] = new JsonArray([.. works.Select(w => (JsonNode)ToFeature(w))]),
-        }.ToJsonString(), "application/geo+json");
-    })
+        LonLatBounds.TryParse(bbox, out var bounds)
+            ? Responses.FeatureCollection(await q.InBoundsOnDayAsync(bounds, date ?? Responses.UkToday(clock), limit ?? 500, ct))
+            : Responses.BadBbox())
    .WithSummary("Works in a map area on the road on a UK day (default today), as GeoJSON, worst impact that day first.");
 
 api.MapGet("/works/{workReference}", async (string workReference, WorkQueries q, CancellationToken ct) =>
     {
         if (await q.DetailAsync(workReference, ct) is not { } d) return Results.NotFound();
-        var feature = ToFeature(d.Work);
+        var feature = Responses.ToFeature(d.Work);
         var props = feature["properties"]!.AsObject();
         props["highwayAuthority"] = d.HighwayAuthority;
         props["permitReference"] = d.PermitReference;
@@ -58,21 +68,15 @@ api.MapGet("/works/{workReference}", async (string workReference, WorkQueries q,
 
 api.MapGet("/days", async (string bbox, DateOnly? from, int? days, WorkQueries q, TimeProvider clock, CancellationToken ct) =>
     {
-        if (!LonLatBounds.TryParse(bbox, out var bounds)) return BadBbox();
+        if (!LonLatBounds.TryParse(bbox, out var bounds)) return Responses.BadBbox();
         var n = days ?? 14;
-        if (n is < 1 or > WorkQueries.MaxDays)
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["days"] = [$"Between 1 and {WorkQueries.MaxDays}."] });
-        var start = from ?? UkToday(clock);
-        var counts = await q.DaysAsync(bounds, start, start.AddDays(n - 1), ct);
-        return Results.Ok(counts.Select(c => new
-        {
-            c.Day,
-            c.Total,
-            ByImpact = Enum.GetValues<Impact>().Where(i => i != Impact.Unknown || c.ByImpact.ContainsKey(i))
-                .ToDictionary(i => i.ToString(), i => c.ByImpact.GetValueOrDefault(i)),
-        }));
+        if (n is < 1 or > WorkQueries.MaxDays) return Responses.BadDays();
+        var start = from ?? Responses.UkToday(clock);
+        return Results.Ok(Responses.Days(await q.DaysAsync(bounds, start, start.AddDays(n - 1), ct)));
     })
    .WithSummary("For each UK day from a date (default today), how many works in a map area are on the road, by worst impact.");
+
+api.MapRouteEndpoints();
 
 // Unknown /api paths are 404s, not the web app.
 api.MapFallback(() => Results.NotFound());
@@ -93,33 +97,9 @@ app.MapFallbackToFile("index.html");
 
 app.Run();
 
-static IResult BadBbox() =>
-    Results.ValidationProblem(new Dictionary<string, string[]> { ["bbox"] = ["Expected minLon,minLat,maxLon,maxLat in WGS84."] });
-
-static DateOnly UkToday(TimeProvider clock) => DateOnly.FromDateTime(UkTime.ToUk(clock.GetUtcNow()).DateTime);
-
-static JsonObject ToFeature(WorkFeature w) => new()
-{
-    ["type"] = "Feature",
-    ["id"] = w.WorkReference,
-    ["geometry"] = JsonNode.Parse(w.GeoJson),
-    ["properties"] = new JsonObject
-    {
-        ["workReference"] = w.WorkReference,
-        ["streetName"] = w.StreetName,
-        ["town"] = w.Town,
-        ["promoter"] = w.Promoter,
-        ["trafficManagement"] = w.TrafficManagement,
-        ["impact"] = w.Impact.ToString(),
-        ["workStatus"] = w.WorkStatus,
-        ["workCategory"] = w.WorkCategory,
-        ["plannedStart"] = w.PlannedStart,
-        ["plannedEnd"] = w.PlannedEnd,
-        ["actualStart"] = w.ActualStart,
-        ["actualEnd"] = w.ActualEnd,
-        ["overrunning"] = w.Overrunning,
-    },
-};
+static RateLimitPartition<string> PerClient(HttpContext ctx, int permits, TimeSpan window) =>
+    RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window });
 
 /// <summary>Visible to the integration tests' WebApplicationFactory, if they need it later.</summary>
 public partial class Program;
