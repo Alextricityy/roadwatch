@@ -200,6 +200,38 @@ namespace Roadwatch.Data.Migrations
 
                     b.ToTable("works", (string)null);
                 });
+
+            modelBuilder.Entity("Roadwatch.Data.WorkState", b =>
+                {
+                    b.Property<long>("EventReference")
+                        .HasColumnType("bigint")
+                        .HasColumnName("event_reference");
+
+                    b.Property<DateTimeOffset>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_from");
+
+                    b.Property<int>("Impact")
+                        .HasColumnType("integer")
+                        .HasColumnName("impact");
+
+                    b.Property<string>("TrafficManagement")
+                        .HasColumnType("text")
+                        .HasColumnName("traffic_management");
+
+                    b.Property<string>("WorkReference")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("work_reference");
+
+                    b.HasKey("EventReference")
+                        .HasName("pk_work_states");
+
+                    b.HasIndex("WorkReference", "EffectiveFrom")
+                        .HasDatabaseName("ix_work_states_work_reference_effective_from");
+
+                    b.ToTable("work_states", (string)null);
+                });
 #pragma warning restore 612, 618
         }
     }

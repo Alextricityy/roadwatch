@@ -51,6 +51,20 @@ public sealed class IngestTests(PostGis pg) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Every_event_is_a_point_on_the_works_timeline_once()
+    {
+        await IngestAsync([.. PostGis.Lifecycle()]);
+        await IngestAsync([.. PostGis.Lifecycle()]);
+
+        await using var db = pg.NewDb();
+        var states = await db.WorkStates.AsNoTracking().Where(s => s.WorkReference == Godshill)
+            .OrderBy(s => s.EffectiveFrom).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(10, states.Count);
+        Assert.Equal("road_closure", states[0].TrafficManagement);              // work start: the planned closure
+        Assert.Equal("no_carriageway_incursion", states[2].TrafficManagement);  // reopened on the Friday afternoon
+    }
+
+    [Fact]
     public async Task An_older_event_arriving_late_does_not_overwrite_a_newer_one()
     {
         var lifecycle = PostGis.Lifecycle();
