@@ -51,3 +51,18 @@ public sealed class Work
     public long LastEventReference { get; set; }
     public DateTimeOffset LastEventTime { get; set; }
 }
+
+/// <summary>
+/// What a work was doing to the road from one moment: one row per permit event, so a work's impact on any day can be
+/// worked out (the latest row is not enough; a closure that reopens on Fridays changes from day to day).
+/// Keyed by event reference like <see cref="StoredEvent"/>, so it is also idempotent and order-independent.
+/// </summary>
+public sealed class WorkState
+{
+    public long EventReference { get; set; }
+    public required string WorkReference { get; set; }
+    /// <summary>When DfT recorded the event. Changes are taken to apply from then.</summary>
+    public DateTimeOffset EffectiveFrom { get; set; }
+    public string? TrafficManagement { get; set; }
+    public int Impact { get; set; }
+}

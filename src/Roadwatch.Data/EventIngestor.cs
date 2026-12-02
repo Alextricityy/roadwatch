@@ -104,6 +104,17 @@ public sealed class EventIngestor(RoadwatchDb db)
                 WHERE (works.last_event_time, works.last_event_reference) < (EXCLUDED.last_event_time, EXCLUDED.last_event_reference);
                 """, ct);
 
+            // Every snapshot is also a point on the work's timeline, so its impact can be found for any day.
+            // From the staging table rather than only new events, so replaying the archive backfills it.
+            await ExecAsync(conn, """
+                INSERT INTO work_states (event_reference, work_reference, effective_from, traffic_management, impact)
+                SELECT DISTINCT ON (last_event_reference)
+                    last_event_reference, work_reference, last_event_time, coalesce(current_traffic_management, traffic_management), impact
+                FROM incoming_works
+                ORDER BY last_event_reference
+                ON CONFLICT (event_reference) DO NOTHING;
+                """, ct);
+
             await tx.CommitAsync(ct);
             return new IngestResult(items.Count, newEvents, worksChanged);
         }

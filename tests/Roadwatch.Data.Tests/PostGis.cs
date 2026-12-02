@@ -29,7 +29,7 @@ public sealed class PostGis : IAsyncLifetime
     public async Task ResetAsync()
     {
         await using var db = NewDb();
-        await db.Database.ExecuteSqlRawAsync("TRUNCATE events, works");
+        await db.Database.ExecuteSqlRawAsync("TRUNCATE events, works, work_states");
     }
 
     public static IngestItem Item(string fixture)

@@ -8,6 +8,7 @@ public sealed class RoadwatchDb(DbContextOptions<RoadwatchDb> options) : DbConte
 {
     public DbSet<StoredEvent> Events => Set<StoredEvent>();
     public DbSet<Work> Works => Set<Work>();
+    public DbSet<WorkState> WorkStates => Set<WorkState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -34,6 +35,14 @@ public sealed class RoadwatchDb(DbContextOptions<RoadwatchDb> options) : DbConte
             e.HasIndex(x => x.HighwayAuthoritySwaCode);
             e.HasIndex(x => new { x.PlannedStart, x.PlannedEnd });
             e.HasIndex(x => x.WorkStatus);
+        });
+
+        b.Entity<WorkState>(e =>
+        {
+            e.ToTable("work_states");
+            e.HasKey(x => x.EventReference);
+            e.Property(x => x.EventReference).ValueGeneratedNever();
+            e.HasIndex(x => new { x.WorkReference, x.EffectiveFrom });
         });
     }
 }
