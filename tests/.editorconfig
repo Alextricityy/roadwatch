@@ -1,0 +1,3 @@
+# Test names are sentences (Reads_the_envelope), on purpose.
+[*.cs]
+dotnet_diagnostic.CA1707.severity = none
