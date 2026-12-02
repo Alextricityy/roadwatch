@@ -21,8 +21,200 @@ namespace Roadwatch.Data.Migrations
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pgrouting");
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("Roadwatch.Data.RoadLink", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<double>("Cost")
+                        .HasColumnType("double precision")
+                        .HasColumnName("cost");
+
+                    b.Property<string>("FormOfWay")
+                        .HasColumnType("text")
+                        .HasColumnName("form_of_way");
+
+                    b.Property<string>("Function")
+                        .HasColumnType("text")
+                        .HasColumnName("function");
+
+                    b.Property<LineString>("Geometry")
+                        .IsRequired()
+                        .HasColumnType("geometry(LineString,27700)")
+                        .HasColumnName("geometry");
+
+                    b.Property<double>("LengthM")
+                        .HasColumnType("double precision")
+                        .HasColumnName("length_m");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("OsId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("os_id");
+
+                    b.Property<string>("RoadNumber")
+                        .HasColumnType("text")
+                        .HasColumnName("road_number");
+
+                    b.Property<long>("Source")
+                        .HasColumnType("bigint")
+                        .HasColumnName("source");
+
+                    b.Property<long>("Target")
+                        .HasColumnType("bigint")
+                        .HasColumnName("target");
+
+                    b.HasKey("Id")
+                        .HasName("pk_road_links");
+
+                    b.HasIndex("Geometry")
+                        .HasDatabaseName("ix_road_links_geometry");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Geometry"), "gist");
+
+                    b.HasIndex("OsId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_road_links_os_id");
+
+                    b.ToTable("road_links", (string)null);
+                });
+
+            modelBuilder.Entity("Roadwatch.Data.RoadNode", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Point>("Location")
+                        .IsRequired()
+                        .HasColumnType("geometry(Point,27700)")
+                        .HasColumnName("location");
+
+                    b.Property<string>("OsId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("os_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_road_nodes");
+
+                    b.HasIndex("Location")
+                        .HasDatabaseName("ix_road_nodes_location");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Location"), "gist");
+
+                    b.HasIndex("OsId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_road_nodes_os_id");
+
+                    b.ToTable("road_nodes", (string)null);
+                });
+
+            modelBuilder.Entity("Roadwatch.Data.RoadSquare", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("imported_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("Links")
+                        .HasColumnType("integer")
+                        .HasColumnName("links");
+
+                    b.HasKey("Name")
+                        .HasName("pk_road_squares");
+
+                    b.ToTable("road_squares", (string)null);
+                });
+
+            modelBuilder.Entity("Roadwatch.Data.SavedRoute", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("BufferM")
+                        .HasColumnType("integer")
+                        .HasColumnName("buffer_m");
+
+                    b.Property<Geometry>("Corridor")
+                        .IsRequired()
+                        .HasColumnType("geometry(Geometry,27700)")
+                        .HasColumnName("corridor");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<double>("DurationS")
+                        .HasColumnType("double precision")
+                        .HasColumnName("duration_s");
+
+                    b.Property<bool>("IsDemo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_demo");
+
+                    b.Property<DateTimeOffset>("LastViewedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_viewed_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<double>("LengthM")
+                        .HasColumnType("double precision")
+                        .HasColumnName("length_m");
+
+                    b.Property<LineString>("Line")
+                        .IsRequired()
+                        .HasColumnType("geometry(LineString,27700)")
+                        .HasColumnName("line");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("token_hash");
+
+                    b.Property<string>("Waypoints")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("waypoints");
+
+                    b.HasKey("Id")
+                        .HasName("pk_routes");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_routes_token_hash");
+
+                    b.ToTable("routes", (string)null);
+                });
 
             modelBuilder.Entity("Roadwatch.Data.StoredEvent", b =>
                 {

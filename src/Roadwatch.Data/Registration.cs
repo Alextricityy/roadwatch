@@ -22,6 +22,9 @@ public static class Registration
         builder.EnrichNpgsqlDbContext<RoadwatchDb>();
         builder.Services.AddScoped<EventIngestor>();
         builder.Services.AddScoped<WorkQueries>();
+        builder.Services.AddScoped<RoadImporter>();
+        builder.Services.AddScoped<Router>();
+        builder.Services.AddScoped<RouteStore>();
         return builder;
     }
 }

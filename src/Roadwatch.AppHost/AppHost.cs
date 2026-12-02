@@ -2,10 +2,11 @@
 // (start it from the dashboard).
 var builder = DistributedApplication.CreateBuilder(args);
 
-// PostGIS 17 rather than 18: Postgres 18 images moved their data directory, which Aspire's data volume doesn't match yet.
+// PostgreSQL 17 with PostGIS 3.5 and pgRouting 3.8 (route planning runs in the database; ADR 0008).
+// 17 rather than 18: Postgres 18 images moved their data directory, which Aspire's data volume doesn't match yet.
 var postgres = builder.AddPostgres("postgres")
-    .WithImage("postgis/postgis")
-    .WithImageTag("17-3.6")
+    .WithImage("pgrouting/pgrouting")
+    .WithImageTag("17-3.5-3.8.0")
     .WithDataVolume("roadwatch-postgres")
     .WithLifetime(ContainerLifetime.Persistent);
 var db = postgres.AddDatabase("roadwatch");
@@ -19,14 +20,17 @@ builder.AddViteApp("web", "../../web")
     .WithReference(api)
     .WaitFor(api);
 
-// The archive cache sits at the repo root (.data/, git-ignored) so a downloaded month survives rebuilds.
-var archiveCache = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", "..", ".data", "archive"));
+// Downloads are cached at the repo root (.data/, git-ignored) so they survive rebuilds: a month of the archive is
+// about 1 GB, OS Open Roads about 590 MB.
+var cache = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", "..", ".data"));
 builder.AddProject<Projects.Roadwatch_Importer>("importer")
     .WithReference(db)
     .WaitFor(api) // the API applies migrations on start
     .WithEnvironment("Import__Month", builder.Configuration["Import:Month"] ?? "2026-11")
     .WithEnvironment("Import__Authority", builder.Configuration["Import:Authority"] ?? "2114")
-    .WithEnvironment("Import__CacheDir", archiveCache)
+    .WithEnvironment("Import__CacheDir", cache)
+    .WithEnvironment("Import__Roads", "true")       // roads for route planning, around the works just loaded
+    .WithEnvironment("Import__DemoRoute", "true")   // the public demo route
     .WithExplicitStart();
 
 builder.Build().Run();

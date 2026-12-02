@@ -1,4 +1,4 @@
-import type { Geometry, Position } from 'geojson';
+import type { Feature, Geometry, LineString, Polygon, Position } from 'geojson';
 import {
   AttributionControl,
   type ExpressionSpecification,
@@ -6,13 +6,14 @@ import {
   type LngLatBoundsLike,
   Map as MapLibreMap,
   type MapLayerMouseEvent,
+  Marker,
   NavigationControl,
   setWorkerUrl,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { useEffect, useRef } from 'react';
-import type { Bbox, Works } from '../lib/api';
+import type { Bbox, LonLat, Works } from '../lib/api';
 import type { View } from '../lib/url';
 import { impactColour, impactRank, impacts } from '../lib/words';
 
@@ -23,10 +24,19 @@ type Props = {
   hovered: string | null;
   /** Somewhere to bring into view: a work picked from the list, or an area with data. A new object each time. */
   focus: Focus | null;
+  /** A route to draw under the works: saved, or being drawn. */
+  overlay: Overlay | null;
+  /** Drawing a route: clicks add points instead of picking works. */
+  drawing: boolean;
   onMove: (bbox: Bbox, view: View) => void;
   onSelect: (ref: string | null) => void;
   onHover: (ref: string | null) => void;
+  onAddPoint: (p: LonLat) => void;
+  onMovePoint: (index: number, p: LonLat) => void;
 };
+
+/** A route on the map. Points are numbered markers; editable ones can be dragged. */
+export type Overlay = { line: LineString | null; corridor: Polygon | null; points: LonLat[]; editable: boolean };
 
 // OpenFreeMap: free OpenStreetMap vector tiles with no key or tracking. A quiet grey basemap so the works carry the colour.
 const BASEMAP = 'https://tiles.openfreemap.org/styles/positron';
@@ -53,16 +63,20 @@ const isClosure: ExpressionSpecification = ['==', ['get', 'impact'], 'Closure'];
 const state = (key: string): ExpressionSpecification => ['boolean', ['feature-state', key], false];
 
 const SIGN_YELLOW = '#FFD100';
+/** Your route: the usual map blue, well clear of the red impact ramp. */
+export const ROUTE_BLUE = '#1F5BD8';
 
 /** [[west, south], [east, north]]. `always` moves even if it's already on screen. */
 export type Focus = { bounds: [[number, number], [number, number]]; always?: boolean };
 
-export function WorksMap({ works, initialView, selected, hovered, focus, onMove, onSelect, onHover }: Props) {
+export function WorksMap(props: Props) {
+  const { works, initialView, selected, hovered, focus, overlay, drawing } = props;
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const ready = useRef(false);
-  const latest = useRef({ onMove, onSelect, onHover });
-  latest.current = { onMove, onSelect, onHover };
+  const latest = useRef(props);
+  latest.current = props;
+  const markers = useRef<Marker[]>([]);
   const shown = useRef({ selected: null as string | null, hovered: null as string | null });
 
   // Create the map once.
@@ -93,6 +107,17 @@ export function WorksMap({ works, initialView, selected, hovered, focus, onMove,
 
     m.on('load', () => {
       m.addSource('works', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, promoteId: 'workReference' });
+      m.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+
+      // The route under the works: its corridor (what counts as "on it"), then the line, cased in white.
+      m.addLayer({ id: 'route-corridor', type: 'fill', source: 'route', filter: ['==', ['geometry-type'], 'Polygon'],
+        paint: { 'fill-color': ROUTE_BLUE, 'fill-opacity': 0.08 } });
+      m.addLayer({ id: 'route-casing', type: 'line', source: 'route', filter: ['==', ['geometry-type'], 'LineString'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#FFFFFF', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 5, 15, 10] } });
+      m.addLayer({ id: 'route-line', type: 'line', source: 'route', filter: ['==', ['geometry-type'], 'LineString'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': ROUTE_BLUE, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2.5, 15, 6], 'line-opacity': 0.9 } });
 
       // Areas: a light wash; their outlines come from the line layers below.
       m.addLayer({ id: 'works-area', type: 'fill', source: 'works', filter: isArea,
@@ -143,8 +168,12 @@ export function WorksMap({ works, initialView, selected, hovered, focus, onMove,
       features.sort((a, b) => impactRank[b.properties.impact as keyof typeof impactRank] - impactRank[a.properties.impact as keyof typeof impactRank]);
       return (features[0]?.properties.workReference as string | undefined) ?? null;
     };
-    m.on('click', (e) => latest.current.onSelect(top(e)));
+    m.on('click', (e) => {
+      if (latest.current.drawing) latest.current.onAddPoint([round6(e.lngLat.lng), round6(e.lngLat.lat)]);
+      else latest.current.onSelect(top(e));
+    });
     m.on('mousemove', (e) => {
+      if (latest.current.drawing) return;
       const ref = top(e);
       m.getCanvas().style.cursor = ref ? 'pointer' : '';
       latest.current.onHover(ref);
@@ -169,6 +198,38 @@ export function WorksMap({ works, initialView, selected, hovered, focus, onMove,
     };
     if (ready.current) apply(); else m.once('load', apply);
   }, [works]);
+
+  // The route overlay: corridor and line as data, points as numbered markers (draggable while drawing).
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const apply = () => {
+      const features: Feature[] = [];
+      if (overlay?.corridor) features.push({ type: 'Feature', properties: {}, geometry: overlay.corridor });
+      if (overlay?.line) features.push({ type: 'Feature', properties: {}, geometry: overlay.line });
+      (m.getSource('route') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features });
+    };
+    if (ready.current) apply(); else m.once('load', apply);
+
+    markers.current.forEach((mk) => mk.remove());
+    const points = overlay?.points ?? [];
+    markers.current = points.map((p, i) => {
+      const el = document.createElement('div');
+      el.className = `waypoint${i === 0 ? ' is-start' : i === points.length - 1 && points.length > 1 ? ' is-end' : ''}`;
+      el.textContent = String(i + 1);
+      el.setAttribute('aria-hidden', 'true');
+      const mk = new Marker({ element: el, draggable: overlay?.editable ?? false }).setLngLat(p).addTo(m);
+      mk.on('dragend', () => {
+        const at = mk.getLngLat();
+        latest.current.onMovePoint(i, [round6(at.lng), round6(at.lat)]);
+      });
+      return mk;
+    });
+  }, [overlay]);
+
+  useEffect(() => {
+    if (map.current) map.current.getCanvas().style.cursor = drawing ? 'crosshair' : '';
+  }, [drawing]);
 
   // Selection and hover as feature state, so restyling needs no new data.
   useEffect(() => {
@@ -197,6 +258,8 @@ export function WorksMap({ works, initialView, selected, hovered, focus, onMove,
 
   return <div ref={container} className="map" role="region" aria-label="Map of works. The list beside it has the same works." />;
 }
+
+const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
 
 export function boundsOf(g: Geometry): Focus['bounds'] | null {
   const pts: Position[] = [];

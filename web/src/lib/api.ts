@@ -1,4 +1,4 @@
-import type { Feature, FeatureCollection, Geometry } from 'geojson';
+import type { Feature, FeatureCollection, Geometry, LineString, Polygon } from 'geojson';
 import type { IsoDay } from './dates';
 import type { Impact } from './words';
 
@@ -16,6 +16,8 @@ export type WorkProps = {
   actualStart: string | null;
   actualEnd: string | null;
   overrunning: boolean;
+  /** On a route: metres from its start. */
+  alongM?: number;
 };
 
 export type TimelineEntry = { at: string; eventType: string; trafficManagement: string | null; impact: Impact };
@@ -33,19 +35,55 @@ export type WorkDetail = Feature<Geometry, WorkDetailProps>;
 export type DayCount = { day: IsoDay; total: number; byImpact: Partial<Record<Impact, number>> };
 export type Bounds = { minLon: number; minLat: number; maxLon: number; maxLat: number };
 export type Authority = { name: string; swaCode: string; works: number; bounds: Bounds | null };
-export type Summary = { events: number; works: number; latestEvent: string | null; authorities: Authority[] };
+export type Summary = {
+  events: number;
+  works: number;
+  latestEvent: string | null;
+  authorities: Authority[];
+  demoRoute: { token: string; name: string } | null;
+};
+
+/** [longitude, latitude] */
+export type LonLat = [number, number];
+export type Plan = { line: LineString; lengthM: number; durationS: number };
+export type SavedRoute = Plan & {
+  name: string | null;
+  isDemo: boolean;
+  bufferM: number;
+  createdAt: string;
+  waypoints: LonLat[];
+  corridor: Polygon;
+};
 
 /** minLon,minLat,maxLon,maxLat in WGS84. */
 export type Bbox = string;
 
 export class NotFound extends Error {}
 
-async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(path, { signal, headers: { accept: 'application/json, application/geo+json' } });
+/** A request the API understood but refused, with its reason in words (e.g. "Point 2 is too far from a road."). */
+export class Refused extends Error {}
+
+async function call<T>(method: string, path: string, opts: { signal?: AbortSignal; body?: unknown; token?: string } = {}): Promise<T> {
+  const headers: Record<string, string> = { accept: 'application/json, application/geo+json' };
+  if (opts.body !== undefined) headers['content-type'] = 'application/json';
+  if (opts.token) headers['route-token'] = opts.token;
+  const res = await fetch(path, {
+    method,
+    signal: opts.signal,
+    headers,
+    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+  });
   if (res.status === 404) throw new NotFound(path);
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText} from ${path}`);
-  return (await res.json()) as T;
+  if (res.status === 429) throw new Refused('Too many requests. Wait a minute and try again.');
+  if (!res.ok) {
+    const problem = (await res.json().catch(() => null)) as { detail?: string } | null;
+    if (res.status < 500 && problem?.detail) throw new Refused(problem.detail);
+    throw new Error(`${res.status} ${res.statusText} from ${path}`);
+  }
+  return (res.status === 204 ? undefined : await res.json()) as T;
 }
+
+const get = <T>(path: string, signal?: AbortSignal, token?: string) => call<T>('GET', path, { signal, token });
 
 export const api = {
   works: (bbox: Bbox, day: IsoDay, signal?: AbortSignal) =>
@@ -54,6 +92,15 @@ export const api = {
     get<DayCount[]>(`/api/days?bbox=${bbox}&from=${from}&days=${days}`, signal),
   work: (ref: string, signal?: AbortSignal) => get<WorkDetail>(`/api/works/${encodeURIComponent(ref)}`, signal),
   summary: (signal?: AbortSignal) => get<Summary>('/api/summary', signal),
+
+  plan: (points: LonLat[], signal?: AbortSignal) => call<Plan>('POST', '/api/plans', { body: { points }, signal }),
+  saveRoute: (points: LonLat[], name: string | null) =>
+    call<SavedRoute & { token: string }>('POST', '/api/routes', { body: { points, name } }),
+  route: (token: string, signal?: AbortSignal) => get<SavedRoute>('/api/route', signal, token),
+  routeWorks: (token: string, day: IsoDay, signal?: AbortSignal) => get<Works>(`/api/route/works?date=${day}`, signal, token),
+  routeDays: (token: string, from: IsoDay, days: number, signal?: AbortSignal) =>
+    get<DayCount[]>(`/api/route/days?from=${from}&days=${days}`, signal, token),
+  deleteRoute: (token: string) => call<void>('DELETE', '/api/route', { token }),
 };
 
 export const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';

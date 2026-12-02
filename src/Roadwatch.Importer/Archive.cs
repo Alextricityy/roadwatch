@@ -15,36 +15,6 @@ public static class Archive
 
     public static string Key(string topic, int year, int month) => $"{topic}/{year:D4}/{month:D2}.zip";
 
-    /// <summary>Returns the cached file, downloading it first if it isn't there yet (to a .part file, then moved).</summary>
-    public static async Task<string> EnsureCachedAsync(HttpClient http, string cacheDir, string key, ILogger log, CancellationToken ct)
-    {
-        var path = Path.Combine(cacheDir, key.Replace('/', Path.DirectorySeparatorChar));
-        if (File.Exists(path))
-        {
-            var size = new FileInfo(path).Length;
-            Log.UsingCached(log, key, size);
-            return path;
-        }
-
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var part = path + ".part";
-        var url = new Uri(BaseUri, key);
-        Log.Downloading(log, url);
-        using var res = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-        res.EnsureSuccessStatusCode();
-        await using (var src = await res.Content.ReadAsStreamAsync(ct))
-        await using (var dst = File.Create(part))
-            await src.CopyToAsync(dst, ct);
-
-        var expected = res.Content.Headers.ContentLength;
-        var actual = new FileInfo(part).Length;
-        if (expected is { } n && n != actual)
-            throw new IOException($"Download of {key} was cut short: {actual:N0} of {n:N0} bytes.");
-        File.Move(part, path, overwrite: true);
-        Log.Saved(log, key, actual);
-        return path;
-    }
-
     /// <summary>
     /// Every event in an archive zip, in member order, optionally only those for one highway authority. Members are
     /// read one at a time, so memory stays flat apart from the zip's own index (large: a permit month has ~1M members).

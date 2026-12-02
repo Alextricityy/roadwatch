@@ -9,11 +9,16 @@ public sealed class RoadwatchDb(DbContextOptions<RoadwatchDb> options) : DbConte
     public DbSet<StoredEvent> Events => Set<StoredEvent>();
     public DbSet<Work> Works => Set<Work>();
     public DbSet<WorkState> WorkStates => Set<WorkState>();
+    public DbSet<RoadNode> RoadNodes => Set<RoadNode>();
+    public DbSet<RoadLink> RoadLinks => Set<RoadLink>();
+    public DbSet<RoadSquare> RoadSquares => Set<RoadSquare>();
+    public DbSet<SavedRoute> Routes => Set<SavedRoute>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var b = modelBuilder;
         b.HasPostgresExtension("postgis");
+        b.HasPostgresExtension("pgrouting");
 
         b.Entity<StoredEvent>(e =>
         {
@@ -43,6 +48,40 @@ public sealed class RoadwatchDb(DbContextOptions<RoadwatchDb> options) : DbConte
             e.HasKey(x => x.EventReference);
             e.Property(x => x.EventReference).ValueGeneratedNever();
             e.HasIndex(x => new { x.WorkReference, x.EffectiveFrom });
+        });
+
+        b.Entity<RoadNode>(e =>
+        {
+            e.ToTable("road_nodes");
+            e.Property(x => x.Location).HasColumnType($"geometry(Point,{Bng.Srid})");
+            e.HasIndex(x => x.OsId).IsUnique();
+            e.HasIndex(x => x.Location).HasMethod("gist");
+        });
+
+        b.Entity<RoadLink>(e =>
+        {
+            e.ToTable("road_links");
+            e.Property(x => x.Geometry).HasColumnType($"geometry(LineString,{Bng.Srid})");
+            e.HasIndex(x => x.OsId).IsUnique();
+            e.HasIndex(x => x.Geometry).HasMethod("gist");
+        });
+
+        b.Entity<RoadSquare>(e =>
+        {
+            e.ToTable("road_squares");
+            e.HasKey(x => x.Name);
+            e.Property(x => x.ImportedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<SavedRoute>(e =>
+        {
+            e.ToTable("routes");
+            e.Property(x => x.Waypoints).HasColumnType("jsonb");
+            e.Property(x => x.Line).HasColumnType($"geometry(LineString,{Bng.Srid})");
+            e.Property(x => x.Corridor).HasColumnType($"geometry(Geometry,{Bng.Srid})");
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.Property(x => x.LastViewedAt).HasDefaultValueSql("now()");
+            e.HasIndex(x => x.TokenHash).IsUnique();
         });
     }
 }

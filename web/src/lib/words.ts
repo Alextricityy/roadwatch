@@ -92,11 +92,25 @@ export function sentence(code: string): string {
 
 const smallWords = new Set(['of', 'on', 'upon', 'the', 'and', 'in', 'under', 'by', 'at', 'cum', 'le', 'de', 'la']);
 
-/** DfT sends names in capitals: "ISLE OF WIGHT COUNCIL" to "Isle of Wight Council", "ST. JOHN'S ROAD" to "St. John's Road". */
+/** Initials that utility companies and councils go by, kept in capitals. */
+const acronyms = new Set([
+  'bt', 'sse', 'ssepd', 'sgn', 'ukpn', 'gtc', 'ngn', 'wpd', 'enw', 'edf', 'kcom', 'catv', 'spen', 'npg', 'buuk',
+  'igt', 'esp', 'uk', 'hs2', 'nhs', 'cctv', 'tfl', 'plc', 'ltd', 'llp',
+]);
+
+/**
+ * DfT sends names in capitals: "ISLE OF WIGHT COUNCIL" to "Isle of Wight Council", "ST. JOHN'S ROAD" to
+ * "St. John's Road", "BT" stays "BT".
+ */
 export function titleCase(s: string | null): string {
   if (!s) return '';
   return s
     .toLowerCase()
-    .replace(/(^|[\s\-(/])(\p{L}[\p{L}'.]*)/gu, (_m, p: string, word: string, offset: number) =>
-      offset > 0 && smallWords.has(word) ? p + word : p + word.charAt(0).toUpperCase() + word.slice(1));
+    .replace(/(^|[\s\-(/])(\p{L}[\p{L}\p{N}'.]*)/gu, (_m, p: string, word: string, offset: number) => {
+      const bare = word.replace(/\.$/, '');
+      if (acronyms.has(bare)) return p + (bare === 'plc' || bare === 'ltd' || bare === 'llp' ? cap(word) : word.toUpperCase());
+      return offset > 0 && smallWords.has(word) ? p + word : p + cap(word);
+    });
 }
+
+const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);

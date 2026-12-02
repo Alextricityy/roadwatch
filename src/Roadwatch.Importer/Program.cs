@@ -1,10 +1,14 @@
-// Loads one month of the Street Manager archive.
+// Loads data into Roadwatch's database. Each step runs when asked for, in this order:
 //
-//   dotnet run --project src/Roadwatch.Importer -- --month 2026-11 --authority 2114
+//   works  a month of the Street Manager archive         --month 2026-11 [--authority 2114]
+//   roads  OS Open Roads around the areas with works     --roads
+//   demo   (re)plan the public demo route                --demo-route
+//
+//   dotnet run --project src/Roadwatch.Importer -- --month 2026-11 --authority 2114 --roads --demo-route
 //   dotnet run --project src/Roadwatch.Importer -- --month 2026-11 --list-authorities   (no database needed)
 //
 // Through the AppHost it's an explicit-start resource: press Start in the Aspire dashboard. Settings come from
-// Import:* configuration (the AppHost sets them) or the switches above. Only permit events are imported for now.
+// Import:* configuration (the AppHost sets them) or the switches above. Every step is safe to repeat.
 
 using System.Diagnostics;
 using System.Globalization;
@@ -12,12 +16,14 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Roadwatch.Core;
 using Roadwatch.Core.StreetManager;
 using Roadwatch.Data;
 using Roadwatch.Importer;
 
 // A bare flag needs a value for the configuration binder.
-args = [.. args.Select(a => a == "--list-authorities" ? "--list-authorities=true" : a)];
+string[] flags = ["--list-authorities", "--roads", "--demo-route"];
+args = [.. args.Select(a => flags.Contains(a) ? a + "=true" : a)];
 var builder = Host.CreateApplicationBuilder(args);
 builder.Configuration.AddCommandLine(args, new Dictionary<string, string>
 {
@@ -26,6 +32,8 @@ builder.Configuration.AddCommandLine(args, new Dictionary<string, string>
     ["--cache"] = "Import:CacheDir",
     ["--batch"] = "Import:BatchSize",
     ["--list-authorities"] = "Import:ListAuthorities",
+    ["--roads"] = "Import:Roads",
+    ["--demo-route"] = "Import:DemoRoute",
 });
 var opts = builder.Configuration.GetSection("Import").Get<ImportOptions>() ?? new ImportOptions();
 builder.AddServiceDefaults();
@@ -36,72 +44,135 @@ await host.StartAsync();
 var log = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Importer");
 var ct = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
 
-if (!DateOnly.TryParseExact(opts.Month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var month))
-{
-    Log.BadMonth(log, opts.Month);
-    return 1;
-}
-
 // Not the resilient factory client: its default total timeout would kill a 1 GB download.
 using var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
 http.DefaultRequestHeaders.UserAgent.ParseAdd("roadwatch-importer/1.0");
-var key = Archive.Key("permit", month.Year, month.Month);
-var path = await Archive.EnsureCachedAsync(http, Path.GetFullPath(opts.CacheDir), key, log, ct);
-void Progress(long n) => Log.MembersRead(log, n);
+var cacheDir = Path.GetFullPath(opts.CacheDir);
 
-if (opts.ListAuthorities)
-{
-    var counts = Archive.Read(path, null, Progress)
-        .GroupBy(e => (Code: Archive.AuthorityOf(e), Name: Archive.AuthorityNameOf(e)))
-        .Select(g => (g.Key.Code, g.Key.Name, Count: g.Count()))
-        .OrderByDescending(x => x.Count);
-    foreach (var (code, name, count) in counts) Console.WriteLine($"{code,6}  {count,8:N0}  {name}");
-    await host.StopAsync();
-    return 0;
-}
-
-var sw = Stopwatch.StartNew();
-var total = new IngestResult(0, 0, 0);
-var skipped = 0;
-var batch = new List<IngestItem>(opts.BatchSize);
-
-async Task FlushAsync()
-{
-    if (batch.Count == 0) return;
-    await using var scope = host.Services.CreateAsyncScope();
-    total += await scope.ServiceProvider.GetRequiredService<EventIngestor>().IngestAsync(batch, "archive", ct);
-    batch.Clear();
-}
-
-foreach (var e in Archive.Read(path, string.IsNullOrWhiteSpace(opts.Authority) ? null : opts.Authority.Trim(), Progress))
-{
-    if (!e.IsPermit) continue;
-    try
-    {
-        batch.Add(new IngestItem(e, PermitSnapshot.From(e)));
-    }
-    catch (FormatException ex)
-    {
-        skipped++;
-        Log.Skipped(log, e.EventReference, ex.Message);
-        continue;
-    }
-    if (batch.Count >= opts.BatchSize) await FlushAsync();
-}
-await FlushAsync();
-
-Log.Imported(log, key, string.IsNullOrWhiteSpace(opts.Authority) ? "all of England" : $"authority {opts.Authority}",
-    total.Received, total.NewEvents, total.WorksChanged, skipped, sw.Elapsed.TotalSeconds);
+if (!string.IsNullOrWhiteSpace(opts.Month) && !await ImportWorksAsync()) return 1;
+if (opts.ListAuthorities) { await host.StopAsync(); return 0; }
+if (opts.Roads) await ImportRoadsAsync();
+if (opts.DemoRoute) await PlanDemoRouteAsync();
 await host.StopAsync();
 return 0;
 
+async Task<bool> ImportWorksAsync()
+{
+    if (!DateOnly.TryParseExact(opts.Month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var month))
+    {
+        Log.BadMonth(log, opts.Month);
+        return false;
+    }
+    var key = Archive.Key("permit", month.Year, month.Month);
+    var path = await Download.EnsureCachedAsync(http, new Uri(Archive.BaseUri, key), Path.Combine(cacheDir, "archive", key), log, ct);
+    void Progress(long n) => Log.MembersRead(log, n);
+
+    if (opts.ListAuthorities)
+    {
+        var counts = Archive.Read(path, null, Progress)
+            .GroupBy(e => (Code: Archive.AuthorityOf(e), Name: Archive.AuthorityNameOf(e)))
+            .Select(g => (g.Key.Code, g.Key.Name, Count: g.Count()))
+            .OrderByDescending(x => x.Count);
+        foreach (var (code, name, count) in counts) Console.WriteLine($"{code,6}  {count,8:N0}  {name}");
+        return true;
+    }
+
+    var sw = Stopwatch.StartNew();
+    var total = new IngestResult(0, 0, 0);
+    var skipped = 0;
+    var batch = new List<IngestItem>(opts.BatchSize);
+
+    async Task FlushAsync()
+    {
+        if (batch.Count == 0) return;
+        await using var scope = host.Services.CreateAsyncScope();
+        total += await scope.ServiceProvider.GetRequiredService<EventIngestor>().IngestAsync(batch, "archive", ct);
+        batch.Clear();
+    }
+
+    var authority = string.IsNullOrWhiteSpace(opts.Authority) ? null : opts.Authority.Trim();
+    foreach (var e in Archive.Read(path, authority, Progress))
+    {
+        if (!e.IsPermit) continue;
+        try
+        {
+            batch.Add(new IngestItem(e, PermitSnapshot.From(e)));
+        }
+        catch (FormatException ex)
+        {
+            skipped++;
+            Log.Skipped(log, e.EventReference, ex.Message);
+            continue;
+        }
+        if (batch.Count >= opts.BatchSize) await FlushAsync();
+    }
+    await FlushAsync();
+
+    Log.Imported(log, key, authority is null ? "all of England" : $"authority {authority}",
+        total.Received, total.NewEvents, total.WorksChanged, skipped, sw.Elapsed.TotalSeconds);
+    return true;
+}
+
+// Roads for every 100 km square within 5 km of loaded works. Squares already imported are skipped.
+async Task ImportRoadsAsync()
+{
+    List<GridSquare> squares;
+    await using (var scope = host.Services.CreateAsyncScope())
+        squares = [.. (await scope.ServiceProvider.GetRequiredService<RoadImporter>().AreasWithWorksAsync(ct))
+            .SelectMany(a => OsGrid.Squares(a.MinX - 5000, a.MinY - 5000, a.MaxX + 5000, a.MaxY + 5000))
+            .Distinct()];
+    if (squares.Count == 0)
+    {
+        Log.NoAreas(log);
+        return;
+    }
+
+    var zip = await Download.EnsureCachedAsync(http, OpenRoads.GbShapefile, Path.Combine(cacheDir, "roads", OpenRoads.CacheName), log, ct);
+    foreach (var square in squares)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var importer = scope.ServiceProvider.GetRequiredService<RoadImporter>();
+        if (await importer.IsSquareDoneAsync(square.Name, ct))
+        {
+            Log.SquareLoaded(log, square.Name);
+            continue;
+        }
+
+        var sw = Stopwatch.StartNew();
+        var links = 0;
+        if (OpenRoads.ExtractSquare(zip, square.Name) is { } shp) // null: all sea
+            foreach (var chunk in OpenRoads.ReadLinks(shp).Chunk(opts.BatchSize))
+                links += await importer.ImportAsync(chunk, ct);
+        await importer.MarkSquareDoneAsync(square.Name, links, ct);
+        Log.SquareImported(log, square.Name, links, sw.Elapsed.TotalSeconds);
+    }
+}
+
+async Task PlanDemoRouteAsync()
+{
+    await using var scope = host.Services.CreateAsyncScope();
+    try
+    {
+        var plan = await scope.ServiceProvider.GetRequiredService<Router>().PlanAsync(DemoRoute.Points, ct);
+        await scope.ServiceProvider.GetRequiredService<RouteStore>().UpsertDemoAsync(DemoRoute.Token, DemoRoute.Name, DemoRoute.Points, plan, ct);
+        Log.DemoPlanned(log, DemoRoute.Name, plan.LengthM / 1000, plan.Seconds / 60);
+    }
+    catch (RoutingException e)
+    {
+        Log.DemoSkipped(log, e.Message);
+    }
+}
+
 internal sealed class ImportOptions
 {
-    /// <summary>Archive month, yyyy-MM.</summary>
+    /// <summary>Archive month, yyyy-MM. Empty skips the works step.</summary>
     public string Month { get; set; } = "";
     /// <summary>Highway authority SWA code to keep (e.g. 2114 = Isle of Wight Council). Empty = all of England.</summary>
     public string? Authority { get; set; }
-    public string CacheDir { get; set; } = ".data/archive";
+    /// <summary>Downloads are kept here: <c>archive/</c> for Street Manager, <c>roads/</c> for OS Open Roads.</summary>
+    public string CacheDir { get; set; } = ".data";
     public int BatchSize { get; set; } = 5000;
     public bool ListAuthorities { get; set; }
+    public bool Roads { get; set; }
+    public bool DemoRoute { get; set; }
 }

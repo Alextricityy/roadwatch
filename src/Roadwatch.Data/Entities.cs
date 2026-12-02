@@ -66,3 +66,65 @@ public sealed class WorkState
     public string? TrafficManagement { get; set; }
     public int Impact { get; set; }
 }
+
+/// <summary>A junction or road end from OS Open Roads, numbered for pgRouting.</summary>
+public sealed class RoadNode
+{
+    public long Id { get; set; }
+    /// <summary>The OS identifier, so re-importing a tile updates rather than duplicates.</summary>
+    public required string OsId { get; set; }
+    /// <summary>British National Grid.</summary>
+    public required Point Location { get; set; }
+}
+
+/// <summary>A stretch of road between two nodes: an edge in the routing graph.</summary>
+public sealed class RoadLink
+{
+    public long Id { get; set; }
+    public required string OsId { get; set; }
+    public long Source { get; set; }
+    public long Target { get; set; }
+    public double LengthM { get; set; }
+    /// <summary>Seconds to drive it (<see cref="Roadwatch.Core.Roads.RoadCost"/>); negative means never route on it.</summary>
+    public double Cost { get; set; }
+    public string? Function { get; set; }
+    public string? FormOfWay { get; set; }
+    public string? Name { get; set; }
+    public string? RoadNumber { get; set; }
+    /// <summary>British National Grid.</summary>
+    public required LineString Geometry { get; set; }
+}
+
+/// <summary>
+/// A saved route. There are no accounts: the route belongs to whoever holds its secret link, and only the link's
+/// hash is stored (<see cref="Roadwatch.Core.Routes.RouteToken"/>).
+/// </summary>
+public sealed class SavedRoute
+{
+    public Guid Id { get; set; }
+    public required byte[] TokenHash { get; set; }
+    public string? Name { get; set; }
+    /// <summary>The points the route was drawn through, as [[lon, lat], …] (jsonb), so it can be redrawn.</summary>
+    public required string Waypoints { get; set; }
+    /// <summary>The planned route along roads, British National Grid.</summary>
+    public required LineString Line { get; set; }
+    /// <summary>The line buffered by <see cref="BufferM"/>: works touching this are on the route.</summary>
+    public required Geometry Corridor { get; set; }
+    public int BufferM { get; set; }
+    public double LengthM { get; set; }
+    /// <summary>Estimated driving time in seconds, from typical speeds.</summary>
+    public double DurationS { get; set; }
+    /// <summary>The public demo route: its link is published, so it can't be deleted.</summary>
+    public bool IsDemo { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset LastViewedAt { get; set; }
+}
+
+/// <summary>A 100 km OS grid square whose roads have been imported, so the importer knows what's done.</summary>
+public sealed class RoadSquare
+{
+    /// <summary>Grid letters, e.g. "SZ".</summary>
+    public required string Name { get; set; }
+    public int Links { get; set; }
+    public DateTimeOffset ImportedAt { get; set; }
+}
