@@ -1,0 +1,18 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AspireUseCliBundle>true</AspireUseCliBundle>
+    <UserSecretsId>683e138e-83e0-42f0-bbdd-da7f89b78d83</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Roadwatch.Api\Roadwatch.Api.csproj" />
+    <ProjectReference Include="..\Roadwatch.Importer\Roadwatch.Importer.csproj" />
+  </ItemGroup>
+
+</Project>

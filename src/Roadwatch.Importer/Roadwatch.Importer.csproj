@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Loads a month of the Street Manager open data archive into the database. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Roadwatch.Data\Roadwatch.Data.csproj" />
+    <ProjectReference Include="..\Roadwatch.ServiceDefaults\Roadwatch.ServiceDefaults.csproj" />
+  </ItemGroup>
+</Project>

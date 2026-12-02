@@ -1,0 +1,3 @@
+# EF Core writes these; analyzers skip generated code.
+[*.cs]
+generated_code = true

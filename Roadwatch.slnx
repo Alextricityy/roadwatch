@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Roadwatch.Api/Roadwatch.Api.csproj" />
+    <Project Path="src/Roadwatch.AppHost/Roadwatch.AppHost.csproj" />
+    <Project Path="src/Roadwatch.Core/Roadwatch.Core.csproj" />
+    <Project Path="src/Roadwatch.Data/Roadwatch.Data.csproj" />
+    <Project Path="src/Roadwatch.Importer/Roadwatch.Importer.csproj" />
+    <Project Path="src/Roadwatch.ServiceDefaults/Roadwatch.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Roadwatch.Core.Tests/Roadwatch.Core.Tests.csproj" />
+    <Project Path="tests/Roadwatch.Data.Tests/Roadwatch.Data.Tests.csproj" />
+  </Folder>
+</Solution>
