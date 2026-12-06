@@ -1,6 +1,6 @@
 # 9. Deploy as one Compose stack on the VPS, with the importer in the API's image
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
