@@ -18,3 +18,10 @@ export function duration(seconds: number): string {
   if (h === 0) return `about ${mins}`;
   return `about ${h} ${h === 1 ? 'hour' : 'hours'}${m ? ` ${mins}` : ''}`;
 }
+
+/** A whole number of days in words: 365 → "a year", 730 → "2 years", 90 → "90 days". */
+export function days(n: number): string {
+  if (n === 1) return 'a day';
+  if (n % 365 !== 0) return `${n} days`;
+  return n === 365 ? 'a year' : `${n / 365} years`;
+}

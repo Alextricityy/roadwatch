@@ -1,5 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using System.Globalization;
+
+using Microsoft.EntityFrameworkCore;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.IO;
 using Npgsql;
@@ -31,7 +32,8 @@ public sealed class Router(RoadwatchDb db)
     /// <summary>How far apart the points can be; it bounds the part of the graph each plan loads.</summary>
     public const double MaxSpanMetres = 80_000;
 
-    private static readonly WKBReader Wkb = new();
+    private static readonly WKBReader WkbReader = new();
+    private static readonly WKBWriter WkbWriter = new();
 
     public async Task<RoutePlan> PlanAsync(IReadOnlyList<LonLat> points, CancellationToken ct = default)
     {
@@ -91,7 +93,7 @@ public sealed class Router(RoadwatchDb db)
                 cmd.Parameters.AddWithValue("via", via);
                 await using var r = await cmd.ExecuteReaderAsync(ct);
                 while (await r.ReadAsync(ct))
-                    steps.Add((r.GetInt64(0), (LineString)Wkb.Read(r.GetFieldValue<byte[]>(1)), r.GetInt64(2), r.GetDouble(3)));
+                    steps.Add((r.GetInt64(0), (LineString)WkbReader.Read(r.GetFieldValue<byte[]>(1)), r.GetInt64(2), r.GetDouble(3)));
             }
             if (steps.Count == 0) throw new RoutingException("Couldn't find a road route between those points.");
 
@@ -100,7 +102,7 @@ public sealed class Router(RoadwatchDb db)
             await using (var cmd = new NpgsqlCommand(
                 "SELECT ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(ST_GeomFromWKB(@line, 27700), 1), 4326), 6)", conn))
             {
-                cmd.Parameters.AddWithValue("line", new WKBWriter().Write(line));
+                cmd.Parameters.AddWithValue("line", WkbWriter.Write(line));
                 geoJson = (string)(await cmd.ExecuteScalarAsync(ct))!;
             }
             return new RoutePlan(line, steps.Sum(s => s.Geometry.Length), steps.Sum(s => s.Cost), geoJson);

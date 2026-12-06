@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The HTTP API end to end (WebApplicationFactory) against real PostGIS in a container, so it needs Docker. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Roadwatch.Api\Roadwatch.Api.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The same container fixture as the data tests, so the image is set in one place. -->
+    <Compile Include="..\Roadwatch.Data.Tests\PostGis.cs" Link="PostGis.cs" />
+    <None Include="..\Roadwatch.Core.Tests\Fixtures\*.json;..\Roadwatch.Core.Tests\Fixtures\*.geojson" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

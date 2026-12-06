@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, daysBetween, isIsoDay, mondayOf, span, ukClock, ukDayOf, ukToday } from './dates';
-import { duration, miles } from './units';
+import { days, duration, miles } from './units';
 import { formatUrl, parseUrl, routeLink } from './url';
 import { eventLabel, titleCase, trafficManagementLabel } from './words';
 
@@ -74,6 +74,13 @@ describe('units', () => {
     expect(miles(1609.344)).toBe('1 mile');
     expect(miles(25_000)).toBe('16 miles');
     expect(miles(150)).toBe('0.1 miles');
+  });
+
+  it('says how long a route is kept in words', () => {
+    expect(days(365)).toBe('a year');
+    expect(days(730)).toBe('2 years');
+    expect(days(90)).toBe('90 days');
+    expect(days(1)).toBe('a day');
   });
 
   it('rounds journey times like people say them', () => {

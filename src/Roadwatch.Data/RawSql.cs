@@ -33,13 +33,19 @@ internal static class RawSql
         await db.Database.OpenConnectionAsync(ct);
         try
         {
-            await using var cmd = new NpgsqlCommand(sql, (NpgsqlConnection)db.Database.GetDbConnection());
-            cmd.Parameters.AddRange(ps);
-            return await cmd.ExecuteNonQueryAsync(ct);
+            return await ((NpgsqlConnection)db.Database.GetDbConnection()).ExecAsync(sql, ct, ps);
         }
         finally
         {
             await db.Database.CloseConnectionAsync();
         }
+    }
+
+    /// <summary>On a connection that's already open (and in the caller's transaction, if it has one).</summary>
+    public static async Task<int> ExecAsync(this NpgsqlConnection conn, string sql, CancellationToken ct, params NpgsqlParameter[] ps)
+    {
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddRange(ps);
+        return await cmd.ExecuteNonQueryAsync(ct);
     }
 }

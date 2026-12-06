@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NetTopologySuite.Geometries;
 using Roadwatch.Core;
@@ -26,7 +25,7 @@ public sealed class RoutingTests(PostGis pg) : IAsyncLifetime
     {
         await pg.ResetAsync();
         await using var db = pg.NewDb();
-        await new RoadImporter(db).ImportAsync(Roads(), Ct);
+        await new RoadImporter(db).ImportAsync(PostGis.Roads(), Ct);
         await new EventIngestor(db).IngestAsync(
             [.. PostGis.Lifecycle().Append("polygon-169389567.json").Append("stop-169613352.json").Select(PostGis.Item)], "archive", Ct);
     }
@@ -44,7 +43,7 @@ public sealed class RoutingTests(PostGis pg) : IAsyncLifetime
     {
         await using var db = pg.NewDb();
         var (links, nodes) = (await db.RoadLinks.CountAsync(Ct), await db.RoadNodes.CountAsync(Ct));
-        await new RoadImporter(db).ImportAsync(Roads(), Ct);
+        await new RoadImporter(db).ImportAsync(PostGis.Roads(), Ct);
 
         Assert.Equal(406, links);
         Assert.Equal(links, await db.RoadLinks.CountAsync(Ct));
@@ -152,6 +151,23 @@ public sealed class RoutingTests(PostGis pg) : IAsyncLifetime
         Assert.Equal(DeleteResult.Protected, await store.DeleteAsync("isle-of-wight-demo", Ct));
     }
 
+    [Fact]
+    public async Task Routes_unopened_for_too_long_are_deleted_but_never_the_demo()
+    {
+        var (_, stale) = await SaveAsync();
+        var (_, fresh) = await SaveAsync();
+        var plan = await PlanAsync(TowardsRookley, TowardsShanklin);
+        await using var db = pg.NewDb();
+        var store = new RouteStore(db);
+        await store.UpsertDemoAsync("isle-of-wight-demo", "Demo", [TowardsRookley, TowardsShanklin], plan, Ct);
+        await db.Database.ExecuteSqlAsync($"UPDATE routes SET last_viewed_at = now() - interval '400 days' WHERE token_hash <> {RouteToken.Hash(fresh)}", Ct);
+
+        Assert.Equal(1, await store.DeleteUnusedAsync(TimeSpan.FromDays(365), Ct));
+        Assert.Null(await store.IdAsync(stale, Ct));
+        Assert.NotNull(await store.IdAsync(fresh, Ct));
+        Assert.NotNull(await store.IdAsync("isle-of-wight-demo", Ct));
+    }
+
     private async Task<(Guid Id, string Token)> SaveAsync()
     {
         LonLat[] points = [TowardsRookley, TowardsShanklin];
@@ -160,20 +176,5 @@ public sealed class RoutingTests(PostGis pg) : IAsyncLifetime
         var store = new RouteStore(db);
         var token = await store.CreateAsync("Rookley to Shanklin", points, plan, Ct);
         return ((await store.IdAsync(token, Ct))!.Value, token);
-    }
-
-    /// <summary>The fixture's road links, as the shapefile reader would produce them.</summary>
-    private static List<RoadLinkRecord> Roads()
-    {
-        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "roads-godshill.geojson")));
-        return [.. doc.RootElement.GetProperty("features").EnumerateArray().Select(f =>
-        {
-            var p = f.GetProperty("properties");
-            var coords = f.GetProperty("geometry").GetProperty("coordinates").EnumerateArray()
-                .Select(c => new Coordinate(c[0].GetDouble(), c[1].GetDouble())).ToArray();
-            string? S(string name) => p.GetProperty(name).ValueKind == JsonValueKind.String ? p.GetProperty(name).GetString() : null;
-            return new RoadLinkRecord(S("identifier")!, S("startNode")!, S("endNode")!, p.GetProperty("length").GetDouble(),
-                S("function"), S("formOfWay"), S("name1"), S("roadNumber"), Bng.Factory.CreateLineString(coords));
-        })];
     }
 }

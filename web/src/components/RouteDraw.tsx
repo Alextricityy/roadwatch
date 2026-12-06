@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { LonLat, Plan } from '../lib/api';
-import { duration, miles } from '../lib/units';
+import type { LonLat, Plan, RouteRules } from '../lib/api';
+import { days, duration, miles } from '../lib/units';
 
 type Props = {
   points: LonLat[];
@@ -9,15 +9,15 @@ type Props = {
   planError: string | null;
   saving: boolean;
   saveError: string | null;
+  /** The server's rules for routes; null until they've loaded. */
+  rules: RouteRules | null;
   onRemovePoint: (index: number) => void;
   onClear: () => void;
   onSave: (name: string | null) => void;
   onCancel: () => void;
 };
 
-const MAX_POINTS = 20;
-
-export function RouteDraw({ points, plan, planning, planError, saving, saveError, onRemovePoint, onClear, onSave, onCancel }: Props) {
+export function RouteDraw({ points, plan, planning, planError, saving, saveError, rules, onRemovePoint, onClear, onSave, onCancel }: Props) {
   const [name, setName] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -58,16 +58,16 @@ export function RouteDraw({ points, plan, planning, planError, saving, saveError
         )}
       </p>
       {planError && <p className="notice" role="alert">{planError}</p>}
-      {points.length >= MAX_POINTS && <p className="hint">That's the most points a route can have.</p>}
+      {rules && points.length >= rules.maxPoints && <p className="hint">That's the most points a route can have.</p>}
 
       <label className="field">
         <span>Name <span className="muted">(optional)</span></span>
-        <input type="text" value={name} maxLength={60} placeholder="Commute" onChange={(e) => setName(e.target.value)} />
+        <input type="text" value={name} maxLength={rules?.maxNameLength} placeholder="Commute" onChange={(e) => setName(e.target.value)} />
       </label>
 
       <p className="hint">
         There's no account. Saving gives you a private link: anyone with it can see this route, so share it with
-        care. You can delete the route at any time.
+        care. You can delete the route at any time{rules && `, and it's deleted for you if nobody opens it for ${days(rules.expireAfterDays)}`}.
       </p>
       {saveError && <p className="notice" role="alert">{saveError}</p>}
 
