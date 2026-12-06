@@ -14,8 +14,11 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Information, Message = "Saved {Path} ({Size:N0} bytes)")]
     public static partial void Saved(ILogger log, string path, long size);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Import:Month must look like 2026-11, not '{Month}'.")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "Import:Month must look like 2026-11 or be 'previous', not '{Month}'.")]
     public static partial void BadMonth(ILogger log, string month);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Deleted {Path} now that it's imported")]
+    public static partial void ArchiveDeleted(ILogger log, string path);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Members:N0} members read")]
     public static partial void MembersRead(ILogger log, long members);

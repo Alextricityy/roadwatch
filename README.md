@@ -101,7 +101,9 @@ dotnet run --project src/Roadwatch.Importer -- --month 2026-11 --list-authoritie
 
 The `Dockerfile` builds one image: the API with the built web app in its `wwwroot`, listening on port 8080 as a
 non-root user. It needs PostgreSQL with PostGIS and pgRouting (`pgrouting/pgrouting:17-3.5-3.8.0`); the API applies
-the migrations when it starts. The importer isn't in the image.
+the migrations when it starts. The importer is in the image too, at `/importer` (run it with `docker exec`), and
+`curl` is there for health checks: `/health` (the database answers) and `/alive` (the process is up) say only
+`Healthy` or `Unhealthy`, in every environment.
 
 ```bash
 docker build -t roadwatch .
@@ -111,6 +113,34 @@ docker run -p 8080:8080 -e "ConnectionStrings__roadwatch=Host=<db>;Database=road
 `GSS Encryption Mode=Disable` stops Npgsql looking for a Kerberos library the image doesn't have. The image sets
 `ForwardedHeaders__Enabled=true`: rate limits then go by the address in `X-Forwarded-For`, which is right only when
 a reverse proxy (Coolify's Traefik on the VPS) is the only way in. Don't publish the port to the internet directly.
+
+`compose.yaml` runs the image with its database (`POSTGRES_PASSWORD=dev docker compose up --build`).
+
+### Deploying
+
+One Coolify "Docker Compose" resource from `compose.yaml` (ADR 0009): set `POSTGRES_PASSWORD`, give the `api` service
+its domain on port 8080 with health check path `/health`. The database is never published.
+
+After the first deploy, load the data once (both steps are safe to repeat). `<api>` is the API container's name
+(`docker ps --filter name=api-`):
+
+```bash
+docker exec <api> dotnet /importer/Roadwatch.Importer.dll --month previous --authority 2114 --cache /data/cache --delete-archive
+docker exec <api> dotnet /importer/Roadwatch.Importer.dll --roads --demo-route --cache /data/cache
+```
+
+Then two lines in the VPS's crontab (`crontab -e` as root): the month's works on the 2nd (the archive lands on the
+1st), and a nightly dump of saved routes, the only data that can't be re-imported, into `/data/backups` with the
+other backups. The database container is `db-<same suffix>`.
+
+```cron
+0 4 2 * * docker exec $(docker ps -qf name=api-<suffix>) dotnet /importer/Roadwatch.Importer.dll --month previous --authority 2114 --cache /data/cache --delete-archive >> /var/log/roadwatch-import.log 2>&1
+30 3 * * * mkdir -p /data/backups/roadwatch && docker exec $(docker ps -qf name=db-<suffix>) pg_dump -U roadwatch -d roadwatch -t routes -Fc > /data/backups/roadwatch/routes-$(date +\%F).dump && find /data/backups/roadwatch -name 'routes-*.dump' -mtime +14 -delete
+```
+
+Restore saved routes: `docker exec -i <db> pg_restore -U roadwatch -d roadwatch --clean --if-exists -t routes < routes-<date>.dump`.
+Production loads the Isle of Wight (`2114`) until the live feed decides the area. Uptime Kuma on Phyrexia should
+watch `https://<domain>/health`.
 
 ## Tests
 
