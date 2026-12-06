@@ -232,6 +232,19 @@ public sealed class ApiTests(PostGis pg) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, await SaveFrom("198.51.100.9"));
     }
 
+    [Fact]
+    public async Task Production_has_health_endpoints_that_say_only_healthy_or_not()
+    {
+        await using var app = new ApiFactory(pg.ConnectionString, new Dictionary<string, string> { ["environment"] = "Production" });
+        using var http = app.CreateClient();
+        foreach (var url in new[] { "/health", "/alive" })
+        {
+            using var res = await http.GetAsync(url, Ct);
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+            Assert.Equal("Healthy", await res.Content.ReadAsStringAsync(Ct));
+        }
+    }
+
     private async Task<string> SaveAsync()
     {
         using var res = await _http.PostAsJsonAsync("/api/routes",
