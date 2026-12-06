@@ -210,6 +210,28 @@ public sealed class ApiTests(PostGis pg) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.TooManyRequests, res.StatusCode);
     }
 
+    [Fact]
+    public async Task Behind_the_proxy_each_forwarded_client_has_its_own_limit()
+    {
+        await using var app = new ApiFactory(pg.ConnectionString, new Dictionary<string, string> { ["ForwardedHeaders:Enabled"] = "true" });
+        using var http = app.CreateClient();
+        async Task<HttpStatusCode> SaveFrom(string client)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, "/api/routes")
+            {
+                Content = JsonContent.Create(new { points = new[] { TowardsRookley, TowardsShanklin } }),
+            };
+            req.Headers.Add("X-Forwarded-For", client);
+            using var res = await http.SendAsync(req, Ct);
+            return res.StatusCode;
+        }
+
+        for (var i = 0; i < 20; i++) Assert.Equal(HttpStatusCode.Created, await SaveFrom("203.0.113.7"));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await SaveFrom("203.0.113.7"));
+        Assert.Equal(HttpStatusCode.Created, await SaveFrom("198.51.100.9"));
+    }
+
     private async Task<string> SaveAsync()
     {
         using var res = await _http.PostAsJsonAsync("/api/routes",
