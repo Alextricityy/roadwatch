@@ -1,0 +1,50 @@
+# Roadwatch on the VPS (ADR 0009): the API (with the built web app and the importer) and its database, as one
+# Coolify "Docker Compose" resource, like Cal.diy and Umami.
+#
+# Coolify: new resource → Docker Compose → this repo, this file. Set POSTGRES_PASSWORD in the UI, give the `api`
+# service its domain on port 8080, health check path /health. The database has no published port: only `api` can
+# reach it. The VPS's crontab runs the monthly import and the nightly backup of saved routes (README, "Deploying").
+#
+# Locally: POSTGRES_PASSWORD=dev docker compose up --build, then http://localhost:8080 after uncommenting `ports`.
+
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__roadwatch: Host=db;Port=5432;Database=roadwatch;Username=roadwatch;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD};GSS Encryption Mode=Disable
+    volumes:
+      - importer-cache:/data/cache
+    expose:
+      - '8080'
+    # ports: ['8080:8080']   # local only; Coolify's Traefik is the way in on the VPS
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fsS http://localhost:8080/health || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  db:
+    # Pinned in three places: here, the AppHost and the tests' PostGis.cs.
+    image: pgrouting/pgrouting:17-3.5-3.8.0
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: roadwatch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: roadwatch
+    volumes:
+      - roadwatch-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U roadwatch -d roadwatch']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  roadwatch-db:
+  # OS Open Roads (about 590 MB) and at most one month's archive while it imports (--delete-archive).
+  importer-cache:
