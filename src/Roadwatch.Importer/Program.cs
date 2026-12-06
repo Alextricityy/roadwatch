@@ -1,6 +1,6 @@
 // Loads data into Roadwatch's database. Each step runs when asked for, in this order:
 //
-//   works  a month of the Street Manager archive         --month 2026-11 [--authority 2114]
+//   works  a month of the Street Manager archive         --month 2026-11|previous [--authority 2114] [--delete-archive]
 //   roads  OS Open Roads around the areas with works     --roads
 //   demo   (re)plan the public demo route                --demo-route
 //
@@ -9,9 +9,10 @@
 //
 // Through the AppHost it's an explicit-start resource: press Start in the Aspire dashboard. Settings come from
 // Import:* configuration (the AppHost sets them) or the switches above. Every step is safe to repeat.
+// In production (ADR 0009) the VPS's crontab runs it inside the API container on the 2nd of each month:
+//   docker exec <api> dotnet /importer/Roadwatch.Importer.dll --month previous --authority 2114 --cache /data/cache --delete-archive
 
 using System.Diagnostics;
-using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -22,7 +23,7 @@ using Roadwatch.Data;
 using Roadwatch.Importer;
 
 // A bare flag needs a value for the configuration binder.
-string[] flags = ["--list-authorities", "--roads", "--demo-route"];
+string[] flags = ["--list-authorities", "--roads", "--demo-route", "--delete-archive"];
 args = [.. args.Select(a => flags.Contains(a) ? a + "=true" : a)];
 var builder = Host.CreateApplicationBuilder(args);
 builder.Configuration.AddCommandLine(args, new Dictionary<string, string>
@@ -34,6 +35,7 @@ builder.Configuration.AddCommandLine(args, new Dictionary<string, string>
     ["--list-authorities"] = "Import:ListAuthorities",
     ["--roads"] = "Import:Roads",
     ["--demo-route"] = "Import:DemoRoute",
+    ["--delete-archive"] = "Import:DeleteArchive",
 });
 var opts = builder.Configuration.GetSection("Import").Get<ImportOptions>() ?? new ImportOptions();
 builder.AddServiceDefaults();
@@ -58,7 +60,7 @@ return 0;
 
 async Task<bool> ImportWorksAsync()
 {
-    if (!DateOnly.TryParseExact(opts.Month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var month))
+    if (ArchiveMonth.Resolve(opts.Month, DateTimeOffset.UtcNow) is not { } month)
     {
         Log.BadMonth(log, opts.Month);
         return false;
@@ -110,6 +112,12 @@ async Task<bool> ImportWorksAsync()
 
     Log.Imported(log, key, authority is null ? "all of England" : $"authority {authority}",
         total.Received, total.NewEvents, total.WorksChanged, skipped, sw.Elapsed.TotalSeconds);
+    // Production keeps no archive once it's loaded (ADR 0009): the next month's run downloads its own.
+    if (opts.DeleteArchive)
+    {
+        File.Delete(path);
+        Log.ArchiveDeleted(log, path);
+    }
     return true;
 }
 
@@ -165,7 +173,7 @@ async Task PlanDemoRouteAsync()
 
 internal sealed class ImportOptions
 {
-    /// <summary>Archive month, yyyy-MM. Empty skips the works step.</summary>
+    /// <summary>Archive month, yyyy-MM, or "previous" (the month before the current UK month). Empty skips the works step.</summary>
     public string Month { get; set; } = "";
     /// <summary>Highway authority SWA code to keep (e.g. 2114 = Isle of Wight Council). Empty = all of England.</summary>
     public string? Authority { get; set; }
@@ -175,4 +183,6 @@ internal sealed class ImportOptions
     public bool ListAuthorities { get; set; }
     public bool Roads { get; set; }
     public bool DemoRoute { get; set; }
+    /// <summary>Delete the month's archive once it has been imported.</summary>
+    public bool DeleteArchive { get; set; }
 }
