@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Roadwatch.Api;
@@ -14,8 +15,21 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamin
 builder.Services.Configure<SavedRouteOptions>(builder.Configuration.GetSection("Routes"));
 builder.Services.AddHostedService<RouteExpiry>();
 
-// Planning runs a shortest-path search and saving writes a row, both for anyone: limit them per client.
-// (Behind the VPS's reverse proxy this needs the forwarded client address; that comes with the deploy, milestone 4.)
+// On the VPS, Coolify's Traefik is the only way in (the container publishes no port), so the client's address is
+// the one Traefik adds to X-Forwarded-For. Trust exactly that one hop, and only when configured: the container image
+// turns it on; local dev and tests see the socket address.
+if (builder.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        o.ForwardLimit = 1;
+        o.KnownIPNetworks.Clear();
+        o.KnownProxies.Clear();
+    });
+}
+
+// Planning runs a shortest-path search and saving writes a row, both for anyone: limit them per client (above).
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -29,6 +43,7 @@ var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())
     await scope.ServiceProvider.GetRequiredService<RoadwatchDb>().Database.MigrateAsync();
 
+if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled")) app.UseForwardedHeaders();
 app.UseRateLimiter();
 app.MapDefaultEndpoints();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();

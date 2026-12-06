@@ -22,6 +22,9 @@ dotnet test --project tests/Roadwatch.Core.Tests --filter-method "*Clock*" # one
 dotnet run --project src/Roadwatch.Importer -- --month 2026-11 --authority 2114 --roads --demo-route
 dotnet run --project src/Roadwatch.Importer -- --month 2026-11 --list-authorities
 
+# The production image (API + built web app, port 8080); see the README, "In a container"
+docker build -t roadwatch .
+
 # EF Core migrations (design-time factory lives in Roadwatch.Data; never connects)
 dotnet tool restore
 dotnet tool run dotnet-ef migrations add <Name> --project src/Roadwatch.Data
