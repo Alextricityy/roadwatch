@@ -97,6 +97,21 @@ see every authority's SWA code without a database:
 dotnet run --project src/Roadwatch.Importer -- --month 2026-11 --list-authorities
 ```
 
+### In a container
+
+The `Dockerfile` builds one image: the API with the built web app in its `wwwroot`, listening on port 8080 as a
+non-root user. It needs PostgreSQL with PostGIS and pgRouting (`pgrouting/pgrouting:17-3.5-3.8.0`); the API applies
+the migrations when it starts. The importer isn't in the image.
+
+```bash
+docker build -t roadwatch .
+docker run -p 8080:8080 -e "ConnectionStrings__roadwatch=Host=<db>;Database=roadwatch;Username=<user>;Password=<password>;GSS Encryption Mode=Disable" roadwatch
+```
+
+`GSS Encryption Mode=Disable` stops Npgsql looking for a Kerberos library the image doesn't have. The image sets
+`ForwardedHeaders__Enabled=true`: rate limits then go by the address in `X-Forwarded-For`, which is right only when
+a reverse proxy (Coolify's Traefik on the VPS) is the only way in. Don't publish the port to the internet directly.
+
 ## Tests
 
 ```bash

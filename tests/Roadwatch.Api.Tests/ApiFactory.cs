@@ -7,7 +7,7 @@ namespace Roadwatch.Api.Tests;
 /// The real API on a test server, pointed at the test container. It serves a stand-in web app from a temporary
 /// web root, so tests can tell the app's fallback page from an API 404.
 /// </summary>
-public sealed class ApiFactory(string connectionString) : WebApplicationFactory<Program>
+public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<string, string>? settings = null) : WebApplicationFactory<Program>
 {
     public const string WebAppMarker = "<!-- roadwatch test web app -->";
 
@@ -18,6 +18,7 @@ public sealed class ApiFactory(string connectionString) : WebApplicationFactory<
         File.WriteAllText(Path.Combine(_webRoot.FullName, "index.html"), $"<!DOCTYPE html>{WebAppMarker}");
         builder.UseSetting("ConnectionStrings:roadwatch", connectionString);
         builder.UseWebRoot(_webRoot.FullName);
+        foreach (var (key, value) in settings ?? new Dictionary<string, string>()) builder.UseSetting(key, value);
     }
 
     public override async ValueTask DisposeAsync()
