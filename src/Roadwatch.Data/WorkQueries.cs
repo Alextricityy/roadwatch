@@ -235,7 +235,6 @@ public sealed class WorkQueries(RoadwatchDb db)
     private static NpgsqlParameter[] Days(DateOnly from, DateOnly to) =>
         [new("from", from.ToDateTime(TimeOnly.MinValue)), new("to", to.ToDateTime(TimeOnly.MinValue))];
 
-
     private static string? Str(NpgsqlDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
 
     private static DateTimeOffset? Time(NpgsqlDataReader r, int i) =>

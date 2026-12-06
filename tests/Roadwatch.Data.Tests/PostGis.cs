@@ -1,10 +1,17 @@
+using System.Text.Json;
+
 using Microsoft.EntityFrameworkCore;
+using NetTopologySuite.Geometries;
+using Roadwatch.Core;
 using Roadwatch.Core.StreetManager;
 using Testcontainers.PostgreSql;
 
 namespace Roadwatch.Data.Tests;
 
-/// <summary>One PostGIS container for the whole test run, migrated once. Tests clear the tables before they start.</summary>
+/// <summary>
+/// One PostGIS container for the whole test run, migrated once. Tests clear the tables before they start.
+/// Also compiled into Roadwatch.Api.Tests (linked), so both use the same image and fixtures.
+/// </summary>
 public sealed class PostGis : IAsyncLifetime
 {
     // Same image as the AppHost.
@@ -18,6 +25,8 @@ public sealed class PostGis : IAsyncLifetime
     }
 
     public ValueTask DisposeAsync() => _container.DisposeAsync();
+
+    public string ConnectionString => _container.GetConnectionString();
 
     public RoadwatchDb NewDb()
     {
@@ -41,6 +50,21 @@ public sealed class PostGis : IAsyncLifetime
     public static IReadOnlyList<string> Lifecycle() =>
         [.. Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures"), "lifecycle-*.json")
             .Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal)];
+
+    /// <summary>The fixture's road links, as the shapefile reader would produce them.</summary>
+    public static List<RoadLinkRecord> Roads()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "roads-godshill.geojson")));
+        return [.. doc.RootElement.GetProperty("features").EnumerateArray().Select(f =>
+        {
+            var p = f.GetProperty("properties");
+            var coords = f.GetProperty("geometry").GetProperty("coordinates").EnumerateArray()
+                .Select(c => new Coordinate(c[0].GetDouble(), c[1].GetDouble())).ToArray();
+            string? S(string name) => p.GetProperty(name).ValueKind == JsonValueKind.String ? p.GetProperty(name).GetString() : null;
+            return new RoadLinkRecord(S("identifier")!, S("startNode")!, S("endNode")!, p.GetProperty("length").GetDouble(),
+                S("function"), S("formOfWay"), S("name1"), S("roadNumber"), Bng.Factory.CreateLineString(coords));
+        })];
+    }
 }
 
 [CollectionDefinition(nameof(PostGisGroup))]

@@ -76,7 +76,7 @@ Then open the `web` URL from the dashboard and press **See the demo route**, or 
 The API:
 
 ```
-GET /api/summary                                              what's loaded, and where
+GET /api/summary                                              what's loaded, where, and the rules for routes
 GET /api/works?bbox=-1.6,50.57,-1.06,50.77&date=2026-11-16    works on the road that day, as GeoJSON, worst first
 GET /api/days?bbox=-1.6,50.57,-1.06,50.77&from=2026-11-09     works per day for two weeks, by impact
 GET /api/works/RF102BT0501000034598                           one work with its timeline
@@ -108,6 +108,8 @@ dotnet test
 - `Roadwatch.Data.Tests`: ingest, spatial queries, per-day impact, routing and saved routes against real
   PostgreSQL with PostGIS and pgRouting in a container (needs Docker). Routing runs on real OS Open Roads links
   around Godshill.
+- `Roadwatch.Api.Tests`: the HTTP API end to end (status codes, content types, the `Route-Token` header,
+  `no-store`, rate limits) against the same container and data (needs Docker).
 - `web`: `npm test` (Vitest) for dates, units, URL state and wording; `npm run check` type-checks.
 
 ## Roadmap
@@ -120,7 +122,8 @@ dotnet test
 6. **Ship:** end-to-end tests, OpenAPI docs, write-up.
 
 Routes reveal where people live and work, so there are no accounts: a route is a secret link (with an optional
-email for alerts, from milestone 5), deleted in one click.
+email for alerts, from milestone 5), deleted in one click. A route nobody opens for a year is deleted automatically
+(`Routes:ExpireAfterDays` in the API's configuration).
 
 ## Decisions
 

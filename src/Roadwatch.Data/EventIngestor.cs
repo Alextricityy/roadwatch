@@ -39,7 +39,7 @@ public sealed class EventIngestor(RoadwatchDb db)
             var conn = (NpgsqlConnection)db.Database.GetDbConnection();
             await using var tx = await conn.BeginTransactionAsync(ct);
 
-            await ExecAsync(conn, """
+            await conn.ExecAsync("""
                 CREATE TEMP TABLE incoming_events (
                     event_reference bigint, event_type text, object_type text, object_reference text,
                     work_reference text, event_time timestamptz, payload jsonb) ON COMMIT DROP;
@@ -55,7 +55,7 @@ public sealed class EventIngestor(RoadwatchDb db)
             await CopyEventsAsync(conn, items, ct);
             await CopyWorksAsync(conn, items, ct);
 
-            var newEvents = await ExecAsync(conn, """
+            var newEvents = await conn.ExecAsync("""
                 INSERT INTO events (event_reference, event_type, object_type, object_reference, work_reference, event_time, payload, source)
                 SELECT event_reference, event_type, object_type, object_reference, work_reference, event_time, payload, @source
                 FROM incoming_events
@@ -64,7 +64,7 @@ public sealed class EventIngestor(RoadwatchDb db)
 
             // DISTINCT ON keeps one row per work (ON CONFLICT can't touch the same row twice in one statement);
             // the WHERE stops an older snapshot overwriting a newer one.
-            var worksChanged = await ExecAsync(conn, """
+            var worksChanged = await conn.ExecAsync("""
                 INSERT INTO works (
                     work_reference, permit_reference, highway_authority, highway_authority_swa_code, promoter, promoter_swa_code,
                     street_name, town, area_name, usrn, road_category, work_category, traffic_management, current_traffic_management,
@@ -106,7 +106,7 @@ public sealed class EventIngestor(RoadwatchDb db)
 
             // Every snapshot is also a point on the work's timeline, so its impact can be found for any day.
             // From the staging table rather than only new events, so replaying the archive backfills it.
-            await ExecAsync(conn, """
+            await conn.ExecAsync("""
                 INSERT INTO work_states (event_reference, work_reference, effective_from, traffic_management, impact)
                 SELECT DISTINCT ON (last_event_reference)
                     last_event_reference, work_reference, last_event_time, coalesce(current_traffic_management, traffic_management), impact
@@ -187,11 +187,4 @@ public sealed class EventIngestor(RoadwatchDb db)
 
     private static Task TimeAsync(NpgsqlBinaryImporter w, DateTimeOffset? v, CancellationToken ct) =>
         v is { } t ? w.WriteAsync(t.ToUniversalTime(), NpgsqlDbType.TimestampTz, ct) : w.WriteNullAsync(ct);
-
-    private static async Task<int> ExecAsync(NpgsqlConnection conn, string sql, CancellationToken ct, params NpgsqlParameter[] ps)
-    {
-        await using var cmd = new NpgsqlCommand(sql, conn);
-        cmd.Parameters.AddRange(ps);
-        return await cmd.ExecuteNonQueryAsync(ct);
-    }
 }

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Roadwatch.Api;
 using Roadwatch.Data;
 
@@ -10,6 +11,8 @@ builder.AddServiceDefaults();
 builder.AddRoadwatchDb();
 builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
+builder.Services.Configure<SavedRouteOptions>(builder.Configuration.GetSection("Routes"));
+builder.Services.AddHostedService<RouteExpiry>();
 
 // Planning runs a shortest-path search and saving writes a row, both for anyone: limit them per client.
 // (Behind the VPS's reverse proxy this needs the forwarded client address; that comes with the deploy, milestone 4.)
@@ -32,13 +35,15 @@ if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
 var api = app.MapGroup("/api");
 
-api.MapGet("/summary", async (WorkQueries q, RouteStore routes, CancellationToken ct) =>
+api.MapGet("/summary", async (WorkQueries q, RouteStore routes, IOptions<SavedRouteOptions> routeOptions, CancellationToken ct) =>
     {
         var s = await q.SummaryAsync(ct);
         var demo = await routes.IdAsync(DemoRoute.Token, ct) is null ? null : new { token = DemoRoute.Token, name = DemoRoute.Name };
-        return Results.Ok(new { s.Events, s.Works, s.LatestEvent, s.Authorities, DemoRoute = demo });
+        // The web app reads its limits from here rather than keeping copies of them.
+        var rules = new { Router.MaxPoints, RouteStore.MaxNameLength, routeOptions.Value.ExpireAfterDays };
+        return Results.Ok(new { s.Events, s.Works, s.LatestEvent, s.Authorities, DemoRoute = demo, RouteRules = rules });
     })
-   .WithSummary("What's loaded: events, works, the newest event, each area with data, and the demo route if there is one.");
+   .WithSummary("What's loaded: events, works, the newest event, each area with data, the demo route if there is one, and the rules for saved routes.");
 
 api.MapGet("/works", async (string bbox, DateOnly? date, int? limit, WorkQueries q, TimeProvider clock, CancellationToken ct) =>
         LonLatBounds.TryParse(bbox, out var bounds)
@@ -101,5 +106,5 @@ static RateLimitPartition<string> PerClient(HttpContext ctx, int permits, TimeSp
     RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window });
 
-/// <summary>Visible to the integration tests' WebApplicationFactory, if they need it later.</summary>
+/// <summary>Visible to the API tests' WebApplicationFactory.</summary>
 public partial class Program;

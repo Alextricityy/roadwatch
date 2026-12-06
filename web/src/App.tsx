@@ -6,22 +6,21 @@ import { RouteHeader } from './components/RouteHeader';
 import { WorkDetail } from './components/WorkDetail';
 import { WorkList } from './components/WorkList';
 import { boundsOf, type Focus, type Overlay, WorksMap } from './components/WorksMap';
-import { api, type Authority, type Bbox, isAbort, type LonLat, NotFound, type Plan, Refused } from './lib/api';
+import { api, type Authority, type Bbox, errorMessage, NotFound } from './lib/api';
 import { addDays, daysBetween, type IsoDay, longDate, mondayOf, shortDateYear, ukClock, ukDayOf, ukToday } from './lib/dates';
 import { forgetRoute, loadMyRoutes, type MyRoute, rememberRoute } from './lib/myRoutes';
 import { formatUrl, parseUrl, type View } from './lib/url';
 import { useLoad } from './lib/useLoad';
+import { useRouteDraft } from './lib/useRouteDraft';
 import { affectsTraffic, type Impact, impacts, titleCase } from './lib/words';
 
 /** All of England, until we know where there's data. */
 const ENGLAND: View = { zoom: 5.6, lat: 52.8, lon: -1.6 };
 const STRIP_DAYS = 14;
-const MAX_POINTS = 20;
 
 const stripStartFor = (day: IsoDay) => addDays(mondayOf(day), -7);
 
-const message = (e: Error | null) =>
-  !e ? null : e instanceof Refused ? e.message : e instanceof NotFound ? 'Not found.' : `Something went wrong: ${e.message}`;
+const message = (e: Error | null) => (e ? errorMessage(e) : null);
 
 export function App() {
   const initial = useMemo(() => parseUrl(location.search, location.hash), []);
@@ -41,15 +40,10 @@ export function App() {
   const [justSaved, setJustSaved] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
   const [myRoutes, setMyRoutes] = useState<MyRoute[]>(() => loadMyRoutes());
-  const [drawing, setDrawing] = useState(false);
-  const [draft, setDraft] = useState<LonLat[]>([]);
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const [planning, setPlanning] = useState(false);
-  const [planError, setPlanError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
 
   const summary = useLoad((s) => api.summary(s), []);
+  const rules = summary.data?.routeRules ?? null;
+  const draft = useRouteDraft(rules?.maxPoints);
   const route = useLoad(routeToken ? (s) => api.route(routeToken, s) : null, [routeToken]);
   const works = useLoad(
     routeToken ? (s) => api.routeWorks(routeToken, day, s) : bbox ? (s) => api.works(bbox, day, s) : null,
@@ -113,61 +107,27 @@ export function App() {
     return () => removeEventListener('keydown', onKey);
   }, []);
 
-  // Plan the drawn route as it changes (briefly debounced; a newer plan cancels an older one).
-  useEffect(() => {
-    if (!drawing || draft.length < 2) {
-      setPlan(null);
-      setPlanError(null);
-      setPlanning(false);
-      return;
-    }
-    const controller = new AbortController();
-    setPlanning(true);
-    const timer = setTimeout(() => {
-      api.plan(draft, controller.signal).then(
-        (p) => { setPlan(p); setPlanError(null); setPlanning(false); },
-        (e: unknown) => {
-          if (isAbort(e)) return;
-          setPlan(null);
-          setPlanError(message(e as Error));
-          setPlanning(false);
-        },
-      );
-    }, 250);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [drawing, draft]);
-
   const onMove = useCallback((b: Bbox, v: View) => { setBbox(b); setView(v); }, []);
 
   function openRoute(token: string | null) {
     setRouteToken(token);
     setSelected(null);
     setJustSaved(false);
-    setDrawing(false);
+    draft.stop();
     setFlash(null);
   }
 
   function startDrawing() {
     openRoute(null);
-    setDraft([]);
-    setSaveError(null);
-    setDrawing(true);
+    draft.start();
   }
 
   async function saveRoute(name: string | null) {
-    setSaving(true);
-    setSaveError(null);
-    try {
-      const saved = await api.saveRoute(draft, name);
-      setMyRoutes(rememberRoute({ token: saved.token, name: saved.name, savedAt: new Date().toISOString() }));
-      openRoute(saved.token);
-      setJustSaved(true);
-      setDraft([]);
-    } catch (e) {
-      setSaveError(message(e as Error));
-    } finally {
-      setSaving(false);
-    }
+    const saved = await draft.save(name);
+    if (!saved) return;
+    setMyRoutes(rememberRoute({ token: saved.token, name: saved.name, savedAt: new Date().toISOString() }));
+    openRoute(saved.token);
+    setJustSaved(true);
   }
 
   function onRouteDeleted() {
@@ -195,10 +155,10 @@ export function App() {
   const offRoadCount = all.length - list.length;
 
   const overlay = useMemo<Overlay | null>(() => {
-    if (drawing) return { line: plan?.line ?? null, corridor: null, points: draft, editable: true };
+    if (draft.drawing) return { line: draft.plan?.line ?? null, corridor: null, points: draft.points, editable: true };
     if (routeToken && route.data) return { line: route.data.line, corridor: route.data.corridor, points: route.data.waypoints, editable: false };
     return null;
-  }, [drawing, plan, draft, routeToken, route.data]);
+  }, [draft.drawing, draft.plan, draft.points, routeToken, route.data]);
 
   const selectFromList = (ref: string) => {
     setSelected(ref);
@@ -228,18 +188,19 @@ export function App() {
           <p className="tagline">Roadworks in England, day by day</p>
         </header>
 
-        {drawing ? (
+        {draft.drawing ? (
           <RouteDraw
-            points={draft}
-            plan={plan}
-            planning={planning}
-            planError={planError}
-            saving={saving}
-            saveError={saveError}
-            onRemovePoint={(i) => setDraft((d) => d.filter((_, j) => j !== i))}
-            onClear={() => setDraft([])}
+            points={draft.points}
+            plan={draft.plan}
+            planning={draft.planning}
+            planError={draft.planError}
+            saving={draft.saving}
+            saveError={draft.saveError}
+            rules={rules}
+            onRemovePoint={draft.removePoint}
+            onClear={draft.clear}
             onSave={saveRoute}
-            onCancel={() => { setDrawing(false); setDraft([]); }}
+            onCancel={draft.stop}
           />
         ) : (
           <>
@@ -369,14 +330,14 @@ export function App() {
           hovered={hovered}
           focus={focus}
           overlay={overlay}
-          drawing={drawing}
+          drawing={draft.drawing}
           onMove={onMove}
           onSelect={setSelected}
           onHover={setHovered}
-          onAddPoint={(p) => setDraft((d) => (d.length >= MAX_POINTS ? d : [...d, p]))}
-          onMovePoint={(i, p) => setDraft((d) => d.map((q, j) => (j === i ? p : q)))}
+          onAddPoint={draft.addPoint}
+          onMovePoint={draft.movePoint}
         />
-        {drawing && <p className="map-hint" aria-hidden="true">{draft.length === 0 ? 'Click where you start' : draft.length === 1 ? 'Click where you finish' : 'Click to add a point at the end'}</p>}
+        {draft.drawing && <p className="map-hint" aria-hidden="true">{draft.points.length === 0 ? 'Click where you start' : draft.points.length === 1 ? 'Click where you finish' : 'Click to add a point at the end'}</p>}
         <Legend impacts={shownImpacts} route={overlay !== null} />
       </main>
     </div>

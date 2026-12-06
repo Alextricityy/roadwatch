@@ -41,7 +41,11 @@ export type Summary = {
   latestEvent: string | null;
   authorities: Authority[];
   demoRoute: { token: string; name: string } | null;
+  routeRules: RouteRules;
 };
+
+/** The server's rules for saved routes, so the app doesn't keep its own copies. */
+export type RouteRules = { maxPoints: number; maxNameLength: number; expireAfterDays: number };
 
 /** [longitude, latitude] */
 export type LonLat = [number, number];
@@ -102,5 +106,9 @@ export const api = {
     get<DayCount[]>(`/api/route/days?from=${from}&days=${days}`, signal, token),
   deleteRoute: (token: string) => call<void>('DELETE', '/api/route', { token }),
 };
+
+/** An error in words for the page: the API's own reason when it gave one. */
+export const errorMessage = (e: Error) =>
+  e instanceof Refused ? e.message : e instanceof NotFound ? 'Not found.' : `Something went wrong: ${e.message}`;
 
 export const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';

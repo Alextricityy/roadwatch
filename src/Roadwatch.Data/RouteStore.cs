@@ -66,7 +66,7 @@ public sealed class RouteStore(RoadwatchDb db)
             new NpgsqlParameter("demo", isDemo));
     }
 
-    /// <summary>The route for a token, or null. Marks it as viewed (at most daily), so unused routes can expire later.</summary>
+    /// <summary>The route for a token, or null. Marks it as viewed (at most daily), so unused routes can expire (<see cref="DeleteUnusedAsync"/>).</summary>
     public async Task<RouteView?> GetAsync(string token, CancellationToken ct = default)
     {
         if (!RouteToken.LooksValid(token)) return null;
@@ -100,14 +100,28 @@ public sealed class RouteStore(RoadwatchDb db)
     public async Task<DeleteResult> DeleteAsync(string token, CancellationToken ct = default)
     {
         if (!RouteToken.LooksValid(token)) return DeleteResult.NotFound;
-        var hash = RouteToken.Hash(token);
-        var demo = await db.ReadAsync("SELECT is_demo FROM routes WHERE token_hash = @hash", r => r.GetBoolean(0), ct,
-            new NpgsqlParameter("hash", hash));
-        if (demo.Count == 0) return DeleteResult.NotFound;
-        if (demo[0]) return DeleteResult.Protected;
-        await db.ExecAsync("DELETE FROM routes WHERE token_hash = @hash AND NOT is_demo", ct, new NpgsqlParameter("hash", hash));
-        return DeleteResult.Deleted;
+        // One statement: the DELETE removes the route unless it's the demo, and the SELECT says which happened.
+        var found = await db.ReadAsync("""
+            WITH deleted AS (DELETE FROM routes WHERE token_hash = @hash AND NOT is_demo RETURNING id)
+            SELECT EXISTS (SELECT FROM deleted), EXISTS (SELECT FROM routes WHERE token_hash = @hash AND is_demo)
+            """, r => (Deleted: r.GetBoolean(0), Demo: r.GetBoolean(1)), ct,
+            new NpgsqlParameter("hash", RouteToken.Hash(token)));
+        return found[0] switch
+        {
+            { Deleted: true } => DeleteResult.Deleted,
+            { Demo: true } => DeleteResult.Protected,
+            _ => DeleteResult.NotFound,
+        };
     }
+
+    /// <summary>
+    /// Deletes every route not opened for <paramref name="unusedFor"/> (never the demo), so forgotten routes don't
+    /// keep someone's home and work on the server for good. Opening a route marks it as used (see <see cref="GetAsync"/>).
+    /// </summary>
+    /// <returns>How many routes were deleted.</returns>
+    public Task<int> DeleteUnusedAsync(TimeSpan unusedFor, CancellationToken ct = default) =>
+        db.ExecAsync("DELETE FROM routes WHERE NOT is_demo AND last_viewed_at < now() - @unusedFor", ct,
+            new NpgsqlParameter("unusedFor", unusedFor));
 
     private static string? Clean(string? name)
     {
@@ -116,6 +130,4 @@ public sealed class RouteStore(RoadwatchDb db)
         n = new string([.. n.Where(c => !char.IsControl(c))]);
         return n.Length > MaxNameLength ? n[..MaxNameLength] : n;
     }
-
-
 }
