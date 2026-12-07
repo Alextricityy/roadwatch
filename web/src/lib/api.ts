@@ -105,6 +105,9 @@ export const api = {
   routeDays: (token: string, from: IsoDay, days: number, signal?: AbortSignal) =>
     get<DayCount[]>(`/api/route/days?from=${from}&days=${days}`, signal, token),
   deleteRoute: (token: string) => call<void>('DELETE', '/api/route', { token }),
+  /** POST so the postcode (usually someone's home or work) stays out of URLs and logs. 404 if it isn't one we have. */
+  postcode: (postcode: string, signal?: AbortSignal) =>
+    call<{ postcode: string; point: LonLat }>('POST', '/api/postcodes', { body: { postcode }, signal }),
 };
 
 /** An error in words for the page: the API's own reason when it gave one. */

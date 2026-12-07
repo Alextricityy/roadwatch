@@ -3,6 +3,8 @@ import { addDays, daysBetween, isIsoDay, mondayOf, span, ukClock, ukDayOf, ukTod
 import { days, duration, miles } from './units';
 import { formatUrl, parseUrl, routeLink } from './url';
 import { eventLabel, titleCase, trafficManagementLabel } from './words';
+import type { LonLat } from './api';
+import { distance, normalisePostcode, rolesOf, viaSlot } from './route';
 
 describe('dates', () => {
   it('knows the UK day whatever the browser zone', () => {
@@ -107,5 +109,37 @@ describe('words', () => {
     expect(titleCase('BT')).toBe('BT');
     expect(titleCase('SCOTTISH AND SOUTHERN POWER DISTRIBUTION (SSEPD)')).toBe('Scottish and Southern Power Distribution (SSEPD)');
     expect(titleCase('SOUTHERN GAS NETWORKS PLC')).toBe('Southern Gas Networks Plc');
+  });
+});
+
+describe('routes', () => {
+  it('reads postcodes however they are typed, like the server', () => {
+    expect(normalisePostcode('po30 1ae')).toBe('PO30 1AE');
+    expect(normalisePostcode('PO301AE')).toBe('PO30 1AE');
+    expect(normalisePostcode(' b1  1ay ')).toBe('B1 1AY');
+    expect(normalisePostcode('SW1A1AA')).toBe('SW1A 1AA');
+    expect(normalisePostcode('PO30')).toBeNull();
+    expect(normalisePostcode('Newport')).toBeNull();
+  });
+
+  it('puts a stop on the way in the gap where it adds least distance', () => {
+    const start: LonLat = [-1.3, 50.7];
+    const end: LonLat = [-1.1, 50.7];
+    // Nothing on the way yet: the only gap.
+    expect(viaSlot(start, [], end, [-1.2, 50.71])).toBe(0);
+    // One stop at the middle: a click near the start goes before it, one near the end after it.
+    expect(viaSlot(start, [[-1.2, 50.7]], end, [-1.27, 50.705])).toBe(0);
+    expect(viaSlot(start, [[-1.2, 50.7]], end, [-1.13, 50.705])).toBe(1);
+  });
+
+  it('gives a saved route its start, stops and destination', () => {
+    const roles = rolesOf([[0, 0], [1, 1], [2, 2], [3, 3]]);
+    expect(roles.map((r) => r.role)).toEqual(['start', 'via', 'via', 'end']);
+    expect(roles.map((r) => r.via)).toEqual([-1, 0, 1, 2]);
+  });
+
+  it('measures distance in metres', () => {
+    // A tenth of a degree of latitude is about 11 km.
+    expect(distance([-1.3, 50.6], [-1.3, 50.7])).toBeCloseTo(11_057, -1);
   });
 });

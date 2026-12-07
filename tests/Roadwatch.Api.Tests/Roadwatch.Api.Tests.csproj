@@ -17,7 +17,7 @@
   <ItemGroup>
     <!-- The same container fixture as the data tests, so the image is set in one place. -->
     <Compile Include="..\Roadwatch.Data.Tests\PostGis.cs" Link="PostGis.cs" />
-    <None Include="..\Roadwatch.Core.Tests\Fixtures\*.json;..\Roadwatch.Core.Tests\Fixtures\*.geojson" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Roadwatch.Core.Tests\Fixtures\*.json;..\Roadwatch.Core.Tests\Fixtures\*.geojson;..\Roadwatch.Core.Tests\Fixtures\*.csv" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

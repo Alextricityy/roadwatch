@@ -14,4 +14,11 @@ They hold works data only: no personal data fields.
   Grid, coordinates to 0.1 m), from the October 2026 release. Contains OS data © Crown copyright and database right
   2026, Open Government Licence v3.0. Used to test routing along the A3020 through the village.
 
+- `codepoint-sample.csv`: six lines copied unchanged from OS Code-Point Open (October 2026 release, `Data/CSV/po.csv`,
+  `b.csv` and `ab.csv`). Three Godshill-area postcodes inside the roads box (`PO38 3HN` in the village, `PO38 3LR`
+  towards Rookley, `PO38 3AA` towards Shanklin), `PO30 1AE` in Newport outside it, `B1 1AY` for a short outward code,
+  and `AB43 1AJ`, which has no location (quality 90). Contains OS data © Crown copyright and database right 2026;
+  Contains Royal Mail data © Royal Mail copyright and database right 2026; Contains National Statistics data © Crown
+  copyright and database right 2026.
+
 To add more, copy members out of an archive zip unchanged (`unzip -p permit/2026/11.zip '<member>' > file.json`).

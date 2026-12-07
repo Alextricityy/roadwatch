@@ -19,7 +19,7 @@ dotnet test --project tests/Roadwatch.Core.Tests                          # one 
 dotnet test --project tests/Roadwatch.Core.Tests --filter-method "*Clock*" # one test (xUnit v3 on Microsoft.Testing.Platform)
 
 # Importer without the AppHost (needs ConnectionStrings__roadwatch for anything but --list-authorities)
-dotnet run --project src/Roadwatch.Importer -- --month 2026-11 --authority 2114 --roads --demo-route
+dotnet run --project src/Roadwatch.Importer -- --month 2026-11 --authority 2114 --roads --postcodes --demo-route
 dotnet run --project src/Roadwatch.Importer -- --month 2026-11 --list-authorities
 
 # The production image (API + built web app + importer at /importer, port 8080); see the README, "In a container"
@@ -45,14 +45,15 @@ for `web`.
 **Projects.** `Roadwatch.Core` is pure domain with no database: event parsing (`StreetManagerEvent`), the permit
 snapshot (`PermitSnapshot`), planned time windows (`PlannedWindow`), impact rating (`ImpactRating`), British National
 Grid helpers (`Bng`, `OsGrid`), road costs and route tokens. `Roadwatch.Data` holds the EF Core context, migrations
-and every query/writer service (`EventIngestor`, `WorkQueries`, `RoadImporter`, `Router`, `RouteStore`), registered
+and every query/writer service (`EventIngestor`, `WorkQueries`, `RoadImporter`, `Router`, `RouteStore`, `Postcodes`), registered
 together by `AddRoadwatchDb()`. `Roadwatch.Api` is minimal-API endpoints over those services. `Roadwatch.Importer`
 is a console app that downloads and loads data. `Roadwatch.AppHost` wires it all up for local dev; `ServiceDefaults`
 is Aspire's standard telemetry/health setup.
 
 **Data flow.** The importer downloads a month of the Street Manager archive (~1 GB) and OS Open Roads (~590 MB) into
 `.data/` (git-ignored, cached across runs), then ingests. Steps run in order and each is safe to repeat: works
-(`--month`), roads for the 100 km squares near loaded works (`--roads`, tracked in `road_squares`), the demo route
+(`--month`), roads for the 100 km squares near loaded works (`--roads`, tracked in `road_squares`), every GB postcode
+from OS Code-Point Open (`--postcodes`, ~15 MB, replaces the whole `postcodes` table; ADR 0010), the demo route
 (`--demo-route`). The API applies EF migrations itself on startup; the importer waits for the API for that reason.
 
 **Event log + latest snapshot (ADR 0004).** Every permit event carries the whole permit. `events` stores each event
@@ -84,7 +85,13 @@ logs or referrers. Route responses are `no-store`; plan/save are rate-limited. T
 
 **Web app.** `web/src/lib/url.ts` keeps view state in the URL (`?day=&work=` in the query, `route` and `map` in the
 fragment) so any view is shareable. In dev Vite serves the app and proxies `/api`; in production the built app is
-served from the API's `wwwroot` (one container, one origin), with unknown `/api/*` paths returning 404.
+served from the API's `wwwroot` (one container, one origin), with unknown `/api/*` paths returning 404. The panel floats
+over a full-bleed map (`WorksMap` gets its width as `insetLeft`, so camera padding and the "in view" bbox skip it).
+Planning a route (`useRouteDraft`, `RoutePlanner`, `StopField`) has a start and destination, each a postcode or a
+click, and stops on the way that slot into the gap where they add least distance (`lib/route.ts`). Motion follows the
+Hexproof site kit's vocabulary in CSS (expo-out easing, spring presses, rising fills) plus view transitions for panel
+swaps (`lib/motion.ts`); it only answers actions and `prefers-reduced-motion` turns it off. Map highlights are feature
+state, which survives `setData`: clear it there (`removeFeatureState`), or old highlights stay lit.
 
 ## Conventions
 

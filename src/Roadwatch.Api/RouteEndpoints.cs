@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Roadwatch.Core.Postcodes;
 using Roadwatch.Data;
 
 namespace Roadwatch.Api;
@@ -7,6 +8,8 @@ namespace Roadwatch.Api;
 public sealed record PlanRequest(double[][] Points);
 
 public sealed record SaveRouteRequest(double[][] Points, string? Name);
+
+public sealed record PostcodeRequest(string? Postcode);
 
 /// <summary>
 /// Drawing, saving and reading routes. There are no accounts: a saved route is reached with its secret token, sent
@@ -39,6 +42,19 @@ internal static class RouteEndpoints
             })
            .RequireRateLimiting("plan")
            .WithSummary("Plan a route along roads through points ([lon, lat], in order) without saving it.");
+
+        // POST, not GET: a postcode is usually someone's home or work, so it stays out of URLs and request logs.
+        api.MapPost("/postcodes", async (PostcodeRequest body, Postcodes postcodes, HttpContext http, CancellationToken ct) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                if (Postcode.Normalise(body.Postcode) is null)
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["postcode"] = ["Enter a full postcode, like PO30 1AE."] });
+                return await postcodes.FindAsync(body.Postcode!, ct) is { } place
+                    ? Results.Ok(new { place.Postcode, Point = new[] { place.Point.Lon, place.Point.Lat } })
+                    : Results.NotFound();
+            })
+           .RequireRateLimiting("plan")
+           .WithSummary("Where a postcode is ([lon, lat] of its centre), to start or end a route there. 404 if we don't have it.");
 
         api.MapPost("/routes", async (SaveRouteRequest body, Router router, RouteStore store, CancellationToken ct) =>
             {
