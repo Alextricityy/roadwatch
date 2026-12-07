@@ -14,6 +14,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { useEffect, useRef } from 'react';
 import type { Bbox, LonLat, Works } from '../lib/api';
+import { expoOut, reducedMotion } from '../lib/motion';
+import type { PointRole } from '../lib/route';
 import type { View } from '../lib/url';
 import { impactColour, impactRank, impacts } from '../lib/words';
 
@@ -32,11 +34,18 @@ type Props = {
   onSelect: (ref: string | null) => void;
   onHover: (ref: string | null) => void;
   onAddPoint: (p: LonLat) => void;
-  onMovePoint: (index: number, p: LonLat) => void;
+  onMovePoint: (role: PointRole, via: number, p: LonLat) => void;
+  /** How much of the map's left edge the floating panel covers, in pixels (0 on phones). */
+  insetLeft: number;
 };
 
-/** A route on the map. Points are numbered markers; editable ones can be dragged. */
-export type Overlay = { line: LineString | null; corridor: Polygon | null; points: LonLat[]; editable: boolean };
+/** A route on the map: pins for its start (A) and destination (B), dots for stops on the way. Editable ones can be dragged. */
+export type Overlay = {
+  line: LineString | null;
+  corridor: Polygon | null;
+  points: { at: LonLat; role: PointRole; via: number }[];
+  editable: boolean;
+};
 
 // OpenFreeMap: free OpenStreetMap vector tiles with no key or tracking. A quiet grey basemap so the works carry the colour.
 const BASEMAP = 'https://tiles.openfreemap.org/styles/positron';
@@ -70,7 +79,7 @@ export const ROUTE_BLUE = '#1F5BD8';
 export type Focus = { bounds: [[number, number], [number, number]]; always?: boolean };
 
 export function WorksMap(props: Props) {
-  const { works, initialView, selected, hovered, focus, overlay, drawing } = props;
+  const { works, initialView, selected, hovered, focus, overlay, drawing, insetLeft } = props;
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const ready = useRef(false);
@@ -78,6 +87,7 @@ export function WorksMap(props: Props) {
   latest.current = props;
   const markers = useRef<Marker[]>([]);
   const shown = useRef({ selected: null as string | null, hovered: null as string | null });
+  const pinned = useRef<string[]>([]);
 
   // Create the map once.
   useEffect(() => {
@@ -97,11 +107,15 @@ export function WorksMap(props: Props) {
     m.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     m.addControl(new AttributionControl({ compact: true }), 'bottom-right');
     map.current = m;
+    // Development only: lets a browser test read the map's state.
+    if (import.meta.env.DEV) (window as unknown as { roadwatchMap?: MapLibreMap }).roadwatchMap = m;
 
+    // The area people can see: the floating panel covers the map's left edge, so works under it aren't "in view".
     const report = () => {
       const b = m.getBounds();
       const c = m.getCenter();
-      const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((n) => n.toFixed(5)).join(',');
+      const west = Math.max(b.getWest(), m.unproject([latest.current.insetLeft, 0]).lng);
+      const bbox = [west, b.getSouth(), b.getEast(), b.getNorth()].map((n) => n.toFixed(5)).join(',');
       latest.current.onMove(bbox, { zoom: m.getZoom(), lat: c.lat, lon: c.lng });
     };
 
@@ -194,7 +208,13 @@ export function WorksMap(props: Props) {
     if (!m || !works) return;
     const apply = () => {
       (m.getSource('works') as GeoJSONSource | undefined)?.setData(works);
-      shown.current = { selected: null, hovered: null }; // setData clears feature state
+      // Feature state outlives setData. Clear it all and set the current selection and hover again, or a work
+      // highlighted under the old data stays highlighted when another is chosen.
+      m.removeFeatureState({ source: 'works' });
+      const { selected: sel, hovered: hov } = latest.current;
+      if (sel) m.setFeatureState({ source: 'works', id: sel }, { selected: true });
+      if (hov) m.setFeatureState({ source: 'works', id: hov }, { hover: true });
+      shown.current = { selected: sel, hovered: hov };
     };
     if (ready.current) apply(); else m.once('load', apply);
   }, [works]);
@@ -213,15 +233,27 @@ export function WorksMap(props: Props) {
 
     markers.current.forEach((mk) => mk.remove());
     const points = overlay?.points ?? [];
+    // Pins that weren't there before drop in; the rest are redrawn where they were, without moving.
+    const before = new Set(pinned.current);
+    pinned.current = points.map((p) => `${p.role}:${p.at.join(',')}`);
     markers.current = points.map((p, i) => {
       const el = document.createElement('div');
-      el.className = `waypoint${i === 0 ? ' is-start' : i === points.length - 1 && points.length > 1 ? ' is-end' : ''}`;
-      el.textContent = String(i + 1);
+      el.className = `waypoint is-${p.role}`;
       el.setAttribute('aria-hidden', 'true');
-      const mk = new Marker({ element: el, draggable: overlay?.editable ?? false }).setLngLat(p).addTo(m);
+      const face = document.createElement('span');
+      face.className = `waypoint__face${before.has(pinned.current[i]!) ? '' : ' is-new'}`;
+      if (p.role !== 'via') {
+        const letter = document.createElement('span');
+        letter.className = 'waypoint__letter';
+        letter.textContent = p.role === 'start' ? 'A' : 'B';
+        face.append(letter);
+      }
+      el.append(face);
+      const mk = new Marker({ element: el, draggable: overlay?.editable ?? false, anchor: p.role === 'via' ? 'center' : 'bottom' })
+        .setLngLat(p.at).addTo(m);
       mk.on('dragend', () => {
         const at = mk.getLngLat();
-        latest.current.onMovePoint(i, [round6(at.lng), round6(at.lat)]);
+        latest.current.onMovePoint(p.role, p.via, [round6(at.lng), round6(at.lat)]);
       });
       return mk;
     });
@@ -251,10 +283,24 @@ export function WorksMap(props: Props) {
     if (!m || !focus) return;
     const [[w, s], [e, n]] = focus.bounds;
     const view = m.getBounds();
-    if (!focus.always && view.contains([w, s]) && view.contains([e, n]) && m.getZoom() >= 13) return;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    m.fitBounds(focus.bounds as LngLatBoundsLike, { padding: 64, maxZoom: 16, duration: reduce ? 0 : 600 });
+    const visibleWest = m.unproject([insetLeft, 0]).lng;
+    if (!focus.always && w > visibleWest && view.contains([w, s]) && view.contains([e, n]) && m.getZoom() >= 13) return;
+    const point = w === e && s === n;
+    m.fitBounds(focus.bounds as LngLatBoundsLike, {
+      padding: 64,
+      maxZoom: point ? 14 : 16,
+      duration: reducedMotion() ? 0 : 900,
+      easing: expoOut,
+    });
   }, [focus]);
+
+  // Keep the camera's centre in the part of the map the panel doesn't cover.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    m.setPadding({ left: insetLeft, top: 0, right: 0, bottom: 0 });
+    if (ready.current) m.fire('moveend'); // the visible area changed: report it again
+  }, [insetLeft]);
 
   return <div ref={container} className="map" role="region" aria-label="Map of works. The list beside it has the same works." />;
 }
