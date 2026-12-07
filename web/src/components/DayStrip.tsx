@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useRef } from 'react';
+import { type CSSProperties, type KeyboardEvent, useRef } from 'react';
 import type { DayCount } from '../lib/api';
 import { addDays, type IsoDay, longDate, shortDate, weekday } from '../lib/dates';
 import { type Impact, impactColour, impactLabel } from '../lib/words';
@@ -17,7 +17,7 @@ type Props = {
 
 // Stacked from the baseline up, worst at the bottom where bars line up and are easiest to compare.
 const STACK: readonly Impact[] = ['Closure', 'High', 'Medium', 'Low', 'Unknown', 'None'];
-const BAR_HEIGHT = 52;
+const BAR_HEIGHT = 56;
 
 export function DayStrip({ from, length, counts, selected, today, shownImpacts, onSelect, onShift }: Props) {
   const days = Array.from({ length }, (_, i) => addDays(from, i));
@@ -26,6 +26,7 @@ export function DayStrip({ from, length, counts, selected, today, shownImpacts, 
   const totalOf = (d: IsoDay) => stack.reduce((n, i) => n + (byDay.get(d)?.byImpact[i] ?? 0), 0);
   const max = Math.max(1, ...days.map(totalOf));
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const selectedIndex = days.indexOf(selected);
 
   // Roving focus: arrow keys move the selection along the strip, like any radio group.
   const onKey = (e: KeyboardEvent, index: number) => {
@@ -60,7 +61,14 @@ export function DayStrip({ from, length, counts, selected, today, shownImpacts, 
           </button>
         </div>
       </div>
-      <div className="strip__days" role="radiogroup" aria-label="Day">
+      <div className="strip__days" role="radiogroup" aria-label="Day" style={{ '--n': length } as CSSProperties}>
+        {/* The sign plate behind the chosen day: one element, so it glides from day to day. */}
+        <span
+          className="strip__plate"
+          aria-hidden="true"
+          hidden={selectedIndex < 0}
+          style={{ '--at': Math.max(0, selectedIndex) } as CSSProperties}
+        />
         {days.map((d, index) => {
           const isSelected = d === selected;
           const c = byDay.get(d);
@@ -77,7 +85,8 @@ export function DayStrip({ from, length, counts, selected, today, shownImpacts, 
               onClick={() => onSelect(d)}
               onKeyDown={(e) => onKey(e, index)}
             >
-              <span className="day__bar" style={{ height: BAR_HEIGHT }} aria-hidden="true">
+              {/* Keyed by the fortnight, so a new one's bars rise in, one day after another. */}
+              <span key={from} className="day__bar" style={{ height: BAR_HEIGHT, '--d': index } as CSSProperties} aria-hidden="true">
                 {c
                   ? stack.map((i) => {
                       const n = c.byImpact[i] ?? 0;
