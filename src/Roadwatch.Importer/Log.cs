@@ -39,6 +39,9 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Information, Message = "Imported roads for square {Square}: {Links:N0} links in {Seconds:N1}s")]
     public static partial void SquareImported(ILogger log, string square, int links, double seconds);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Imported {Postcodes:N0} postcodes in {Seconds:N1}s")]
+    public static partial void PostcodesImported(ILogger log, int postcodes, double seconds);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Planned the demo route '{Name}': {Km:N1} km, about {Minutes:N0} minutes")]
     public static partial void DemoPlanned(ILogger log, string name, double km, double minutes);
 
