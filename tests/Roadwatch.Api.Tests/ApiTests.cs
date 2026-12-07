@@ -245,6 +245,32 @@ public sealed class ApiTests(PostGis pg) : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task Robots_txt_keeps_crawlers_out_of_the_api()
+    {
+        using var res = await _http.GetAsync("/robots.txt", Ct);
+
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal("text/plain", res.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("User-agent: *\nDisallow: /api/\n", await res.Content.ReadAsStringAsync(Ct));
+        using var home = await _http.GetAsync("/", Ct);
+        Assert.False(home.Headers.Contains("X-Robots-Tag"));
+    }
+
+    [Fact]
+    public async Task With_noindex_nothing_is_indexed()
+    {
+        await using var app = new ApiFactory(pg.ConnectionString, new Dictionary<string, string> { ["Site:NoIndex"] = "true" });
+        using var http = app.CreateClient();
+
+        Assert.Equal("User-agent: *\nDisallow: /\n", await http.GetStringAsync("/robots.txt", Ct));
+        foreach (var url in new[] { "/", "/assets/missing.js", "/api/summary", "/api/nothing" })
+        {
+            using var res = await http.GetAsync(url, Ct);
+            Assert.Equal("noindex, nofollow", Assert.Single(res.Headers.GetValues("X-Robots-Tag")));
+        }
+    }
+
     private async Task<string> SaveAsync()
     {
         using var res = await _http.PostAsJsonAsync("/api/routes",

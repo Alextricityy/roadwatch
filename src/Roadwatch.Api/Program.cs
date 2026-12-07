@@ -44,6 +44,22 @@ await using (var scope = app.Services.CreateAsyncScope())
     await scope.ServiceProvider.GetRequiredService<RoadwatchDb>().Database.MigrateAsync();
 
 if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled")) app.UseForwardedHeaders();
+
+// Site:NoIndex keeps search engines out while the site is new: a header on every response and a robots.txt that
+// disallows everything. Without it, robots.txt still keeps crawlers out of the API. Route links can't be crawled
+// either way: their token is in the fragment (ADR 0008).
+var noIndex = app.Configuration.GetValue<bool>("Site:NoIndex");
+if (noIndex)
+{
+    app.Use((ctx, next) =>
+    {
+        ctx.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+        return next(ctx);
+    });
+}
+app.MapGet("/robots.txt", () => Results.Text(noIndex ? "User-agent: *\nDisallow: /\n" : "User-agent: *\nDisallow: /api/\n", "text/plain"))
+   .ExcludeFromDescription();
+
 app.UseRateLimiter();
 app.MapDefaultEndpoints();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
