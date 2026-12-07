@@ -14,7 +14,7 @@
     <ProjectReference Include="..\..\src\Roadwatch.Data\Roadwatch.Data.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\Roadwatch.Core.Tests\Fixtures\*.json;..\Roadwatch.Core.Tests\Fixtures\*.geojson" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Roadwatch.Core.Tests\Fixtures\*.json;..\Roadwatch.Core.Tests\Fixtures\*.geojson;..\Roadwatch.Core.Tests\Fixtures\*.csv" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

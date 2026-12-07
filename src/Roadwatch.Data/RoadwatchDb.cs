@@ -13,6 +13,7 @@ public sealed class RoadwatchDb(DbContextOptions<RoadwatchDb> options) : DbConte
     public DbSet<RoadLink> RoadLinks => Set<RoadLink>();
     public DbSet<RoadSquare> RoadSquares => Set<RoadSquare>();
     public DbSet<SavedRoute> Routes => Set<SavedRoute>();
+    public DbSet<PostcodeLocation> Postcodes => Set<PostcodeLocation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -71,6 +72,14 @@ public sealed class RoadwatchDb(DbContextOptions<RoadwatchDb> options) : DbConte
             e.ToTable("road_squares");
             e.HasKey(x => x.Name);
             e.Property(x => x.ImportedAt).HasDefaultValueSql("now()");
+        });
+
+        // Looked up by exact key only, so no spatial index.
+        b.Entity<PostcodeLocation>(e =>
+        {
+            e.ToTable("postcodes");
+            e.HasKey(x => x.Postcode);
+            e.Property(x => x.Location).HasColumnType($"geometry(Point,{Bng.Srid})");
         });
 
         b.Entity<SavedRoute>(e =>

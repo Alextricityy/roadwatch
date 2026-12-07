@@ -30,6 +30,7 @@ builder.AddProject<Projects.Roadwatch_Importer>("importer")
     .WithEnvironment("Import__Authority", builder.Configuration["Import:Authority"] ?? "2114")
     .WithEnvironment("Import__CacheDir", cache)
     .WithEnvironment("Import__Roads", "true")       // roads for route planning, around the works just loaded
+    .WithEnvironment("Import__Postcodes", "true")   // every postcode in GB (~15 MB), for typing one instead of clicking
     .WithEnvironment("Import__DemoRoute", "true")   // the public demo route
     .WithExplicitStart();
 
