@@ -57,6 +57,13 @@ from OS Code-Point Open (`--postcodes`, ~15 MB, replaces the whole `postcodes` t
 Open Names and an OpenStreetMap extract (`--places`, `--osm-region`, replaces the whole `places` table; ADR 0011), the
 demo route (`--demo-route`). The API applies EF migrations itself on startup; the importer waits for the API for that reason.
 
+**Live feed (ADR 0012).** DfT's SNS topic posts each permit event to `POST /api/feed/street-manager`
+(`src/Roadwatch.Api/LiveFeed.cs`). Nothing is done until the message's signature verifies with a certificate fetched
+only from `sns.<region>.amazonaws.com` (`SnsMessage` in Core) and its topic is `LiveFeed:TopicArn`; then a
+subscription confirmation is confirmed, and an event goes through `EventIngestor` with `source = 'live'`, kept only
+for `LiveFeed:Authorities`. Status codes follow SNS's retries: 5xx only when retrying could help. Tests sign messages
+with a throwaway certificate (`tests/Roadwatch.Core.Tests/SnsSigner.cs`, linked into the API tests).
+
 **Event log + latest snapshot (ADR 0004).** Every permit event carries the whole permit. `events` stores each event
 verbatim keyed by `event_reference`; `works` holds one row per work reference with the snapshot from its newest event
 by `(event_time, event_reference)`. `EventIngestor` does this in one transaction using binary COPY into temp tables

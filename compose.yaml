@@ -18,6 +18,9 @@ services:
       ConnectionStrings__roadwatch: Host=db;Port=5432;Database=roadwatch;Username=roadwatch;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD};GSS Encryption Mode=Disable
       # true: X-Robots-Tag noindex on everything and a robots.txt that disallows all. Set false on launch day.
       Site__NoIndex: ${NOINDEX:-false}
+      # SWA codes kept from DfT's live feed (ADR 0012), comma-separated; empty keeps all of England. 2114 is the
+      # Isle of Wight, as the monthly import in the crontab.
+      LiveFeed__Authorities: ${LIVEFEED_AUTHORITIES-2114}
     volumes:
       - importer-cache:/data/cache
     # About 100 MiB at rest. The monthly import runs in here too: 1.85 GiB peak (page cache from the download
