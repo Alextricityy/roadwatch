@@ -38,7 +38,7 @@ public sealed class PostGis : IAsyncLifetime
     public async Task ResetAsync()
     {
         await using var db = NewDb();
-        await db.Database.ExecuteSqlRawAsync("TRUNCATE events, works, work_states, routes, road_links, road_nodes, road_squares, postcodes");
+        await db.Database.ExecuteSqlRawAsync("TRUNCATE events, works, work_states, routes, road_links, road_nodes, road_squares, postcodes, places");
     }
 
     public static IngestItem Item(string fixture)
@@ -55,6 +55,26 @@ public sealed class PostGis : IAsyncLifetime
     public static List<Core.Postcodes.PostcodePoint> CodePoint() =>
         [.. File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Fixtures", "codepoint-sample.csv"))
             .Select(Core.Postcodes.Postcode.ParseCodePointLine).OfType<Core.Postcodes.PostcodePoint>()];
+
+    /// <summary>
+    /// The place samples as the importer reads them: OS Open Names (Newports, Cowes, Southampton…) and OpenStreetMap
+    /// (Red Funnel, McDonald's), ways placed at their middle.
+    /// </summary>
+    public static List<Core.Places.GazetteerEntry> PlaceSamples()
+    {
+        var dir = Path.Combine(AppContext.BaseDirectory, "Fixtures");
+        var names = File.ReadLines(Path.Combine(dir, "opennames-sample.csv")).Select(Core.Places.OpenNames.ParseLine).OfType<Core.Places.GazetteerEntry>();
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, "osm-sample.json")));
+        var osm = doc.RootElement.EnumerateArray().Select(e =>
+        {
+            var tags = e.GetProperty("tags").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!);
+            var (lon, lat) = e.TryGetProperty("nodes", out var nodes)
+                ? Core.Places.OsmPlaces.Centre([.. nodes.EnumerateArray().Select(n => (n[0].GetDouble(), n[1].GetDouble()))])
+                : (e.GetProperty("lon").GetDouble(), e.GetProperty("lat").GetDouble());
+            return Core.Places.OsmPlaces.FromTags(tags, lon, lat);
+        }).OfType<Core.Places.GazetteerEntry>().ToList();
+        return [.. names, .. osm];
+    }
 
     /// <summary>The fixture's road links, as the shapefile reader would produce them.</summary>
     public static List<RoadLinkRecord> Roads()

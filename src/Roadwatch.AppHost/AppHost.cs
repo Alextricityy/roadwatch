@@ -31,6 +31,8 @@ builder.AddProject<Projects.Roadwatch_Importer>("importer")
     .WithEnvironment("Import__CacheDir", cache)
     .WithEnvironment("Import__Roads", "true")       // roads for route planning, around the works just loaded
     .WithEnvironment("Import__Postcodes", "true")   // every postcode in GB (~15 MB), for typing one instead of clicking
+    .WithEnvironment("Import__Places", "true")      // place names: OS Open Names for GB (~100 MB) and OpenStreetMap…
+    .WithEnvironment("Import__OsmRegion", builder.Configuration["Import:OsmRegion"] ?? "europe/united-kingdom/england/isle-of-wight") // …for the Isle of Wight (~9 MB)
     .WithEnvironment("Import__DemoRoute", "true")   // the public demo route
     .WithExplicitStart();
 

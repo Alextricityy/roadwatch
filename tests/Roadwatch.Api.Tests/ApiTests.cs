@@ -271,6 +271,86 @@ public sealed class ApiTests(PostGis pg) : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task A_postcode_gives_a_point_and_isnt_cached()
+    {
+        await using (var db = pg.NewDb()) await new Postcodes(db).ReplaceAllAsync(PostGis.CodePoint(), Ct);
+
+        using var res = await _http.PostAsJsonAsync("/api/postcodes", new { postcode = "po38 3hn" }, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal("no-store", res.Headers.CacheControl?.ToString());
+        var json = JsonNode.Parse(await res.Content.ReadAsStringAsync(Ct))!;
+        Assert.Equal("PO38 3HN", (string?)json["postcode"]);
+        Assert.Equal(-1.255904, (double)json["point"]![0]!, 6);
+        Assert.Equal(50.635058, (double)json["point"]![1]!, 6);
+    }
+
+    [Fact]
+    public async Task Postcodes_we_dont_have_are_not_found_and_other_text_is_a_validation_problem()
+    {
+        await using (var db = pg.NewDb()) await new Postcodes(db).ReplaceAllAsync(PostGis.CodePoint(), Ct);
+
+        using var unknown = await _http.PostAsJsonAsync("/api/postcodes", new { postcode = "SW1A 1AA" }, Ct);
+        using var junk = await _http.PostAsJsonAsync("/api/postcodes", new { postcode = "Godshill" }, Ct);
+        using var none = await _http.PostAsJsonAsync("/api/postcodes", new { }, Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, junk.StatusCode);
+        Assert.Contains("full postcode", await junk.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
+    }
+
+    [Fact]
+    public async Task Place_search_finds_names_nearest_the_map_and_isnt_cached()
+    {
+        await using (var db = pg.NewDb()) await new Places(db).ReplaceAllAsync(PostGis.PlaceSamples(), Ct);
+
+        using var res = await _http.PostAsJsonAsync("/api/places", new { query = "McDonald's", near = new[] { -1.2936, 50.7003 } }, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal("no-store", res.Headers.CacheControl?.ToString());
+        var places = JsonNode.Parse(await res.Content.ReadAsStringAsync(Ct))!["places"]!.AsArray();
+        Assert.Equal(3, places.Count);
+        var first = places[0]!;
+        Assert.Equal(("McDonald's", "Fast food", "Newport"), ((string?)first["name"], (string?)first["kind"], (string?)first["detail"]));
+        Assert.Equal(-1.29529, (double)first["point"]![0]!, 5); // St James's Street, via British National Grid
+        Assert.Equal(50.69871, (double)first["point"]![1]!, 5);
+    }
+
+    [Fact]
+    public async Task Place_search_takes_a_full_postcode_too()
+    {
+        await using (var db = pg.NewDb()) await new Postcodes(db).ReplaceAllAsync(PostGis.CodePoint(), Ct);
+
+        var json = await (await _http.PostAsJsonAsync("/api/places", new { query = "po383hn" }, Ct)).Content.ReadFromJsonAsync<JsonNode>(Ct);
+        var unknown = await (await _http.PostAsJsonAsync("/api/places", new { query = "SW1A 1AA" }, Ct)).Content.ReadFromJsonAsync<JsonNode>(Ct);
+
+        var place = Assert.Single(json!["places"]!.AsArray())!;
+        Assert.Equal(("PO38 3HN", "Postcode"), ((string?)place["name"], (string?)place["kind"]));
+        Assert.Equal(-1.255904, (double)place["point"]![0]!, 6);
+        Assert.Empty(unknown!["places"]!.AsArray());
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"query":"newport","near":[-1.29]}""")]
+    [InlineData("""{"query":"newport","near":[-1.29,95]}""")]
+    public async Task Place_search_needs_text_and_a_real_position_if_any(string body)
+    {
+        using var res = await _http.PostAsync("/api/places", new StringContent(body, System.Text.Encoding.UTF8, "application/json"), Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Place_search_turns_away_essays()
+    {
+        using var res = await _http.PostAsJsonAsync("/api/places", new { query = new string('a', 101) }, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+    }
+
     private async Task<string> SaveAsync()
     {
         using var res = await _http.PostAsJsonAsync("/api/routes",

@@ -29,12 +29,14 @@ if (builder.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
     });
 }
 
-// Planning runs a shortest-path search and saving writes a row, both for anyone: limit them per client (above).
+// Planning runs a shortest-path search, saving writes a row and search scans an index, all for anyone: limit them per client (above).
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("plan", ctx => PerClient(ctx, 60, TimeSpan.FromMinutes(1)));
     o.AddPolicy("save", ctx => PerClient(ctx, 20, TimeSpan.FromHours(1)));
+    // Search as you type: a request every pause in typing, so a looser limit than planning.
+    o.AddPolicy("search", ctx => PerClient(ctx, 180, TimeSpan.FromMinutes(1)));
 });
 
 var app = builder.Build();

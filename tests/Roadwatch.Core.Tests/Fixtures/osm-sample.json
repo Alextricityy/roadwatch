@@ -1,0 +1,784 @@
+[
+  {
+    "type": "node",
+    "id": 1310467094,
+    "lon": -1.4064069,
+    "lat": 50.8957021,
+    "tags": {
+      "addr:postcode": "SO14 2AR",
+      "amenity": "ferry_terminal",
+      "cargo": "passengers",
+      "ferry": "yes",
+      "name": "Red Funnel Terminal 1",
+      "public_transport": "station"
+    }
+  },
+  {
+    "type": "node",
+    "id": 1462164746,
+    "lon": -1.2952895,
+    "lat": 50.698706,
+    "tags": {
+      "addr:city": "Newport",
+      "addr:country": "GB",
+      "addr:county": "Isle Of Wight",
+      "addr:housenumber": "93,94",
+      "addr:postcode": "PO30 1LB",
+      "addr:street": "Saint James's Street",
+      "amenity": "fast_food",
+      "brand": "McDonald's",
+      "brand:wikidata": "Q38076",
+      "check_date": "2026-06-21",
+      "check_date:opening_hours": "2021-06-08",
+      "contact:email": "00215@uk.mcd.com",
+      "contact:facebook": "https://www.facebook.com/mcdonaldsuk",
+      "contact:instagram": "mcdonaldsuk",
+      "contact:phone": "+44 1983 822686",
+      "contact:twitter": "@mcdonaldsuk",
+      "contact:website": "https://www.mcdonalds.com/gb/en-gb/location/newport/isle-of-wight/9394-upper-st-james-street/8260215.html",
+      "cuisine": "burger",
+      "delivery": "no",
+      "drive_through": "no",
+      "fhrs:id": "1631445",
+      "indoor_seating": "yes",
+      "internet_access": "wlan",
+      "internet_access:fee": "no",
+      "level": "0",
+      "name": "McDonald's",
+      "opening_hours": "Su-Th 05:00-24:00; Fr,Sa 05:00-23:00",
+      "operator": "South Coast Food Ltd",
+      "outdoor_seating": "no",
+      "self_checkout": "yes",
+      "self_service": "yes",
+      "smoking": "no",
+      "takeaway": "yes",
+      "toilets": "yes",
+      "toilets:access": "yes",
+      "toilets:wheelchair": "yes",
+      "wheelchair": "yes"
+    }
+  },
+  {
+    "type": "node",
+    "id": 1770872931,
+    "lon": -1.2900164,
+    "lat": 50.7589993,
+    "tags": {
+      "amenity": "cafe",
+      "check_date": "2012-05-30",
+      "name": "Steam",
+      "operator": "Red Funnel"
+    }
+  },
+  {
+    "type": "node",
+    "id": 8350242500,
+    "lon": -1.2905774,
+    "lat": 50.7591314,
+    "tags": {
+      "amenity": "ferry_terminal",
+      "cargo": "vehicle",
+      "ferry": "yes",
+      "name": "Red Funnel",
+      "public_transport": "station"
+    }
+  },
+  {
+    "type": "node",
+    "id": 9207777958,
+    "lon": -1.289584,
+    "lat": 50.7587154,
+    "tags": {
+      "bench": "yes",
+      "bin": "no",
+      "bus": "yes",
+      "check_date": "2026-09-21",
+      "check_date:bench": "2026-09-21",
+      "check_date:bin": "2026-09-21",
+      "check_date:lit": "2026-09-21",
+      "check_date:shelter": "2026-01-19",
+      "check_date:tactile_paving": "2026-09-21",
+      "highway": "bus_stop",
+      "lit": "yes",
+      "name": "Red Funnel Terminal",
+      "naptan:AtcoCode": "230000002",
+      "naptan:NaptanCode": "iowjwtg",
+      "public_transport": "platform",
+      "shelter": "yes",
+      "tactile_paving": "no"
+    }
+  },
+  {
+    "type": "node",
+    "id": 14211415937,
+    "lon": -1.2871895,
+    "lat": 50.6936185,
+    "tags": {
+      "addr:city": "Newport",
+      "addr:country": "GB",
+      "addr:housename": "Newport Retail Park",
+      "addr:postcode": "PO30 2LF",
+      "addr:street": "Godric Road",
+      "addr:unit": "Unit 4",
+      "amenity": "fast_food",
+      "brand": "McDonald's",
+      "brand:wikidata": "Q38076",
+      "check_date": "2026-10-08",
+      "check_date:opening_hours": "2026-10-08",
+      "cuisine": "burger",
+      "delivery": "yes",
+      "drive_through": "yes",
+      "fhrs:id": "2000192",
+      "indoor_seating": "yes",
+      "internet_access": "wlan",
+      "name": "McDonald's",
+      "opening_hours": "24/7",
+      "outdoor_seating": "yes",
+      "phone": "+44 1983 211219",
+      "start_date": "2026-09-30",
+      "takeaway": "yes",
+      "website": "https://www.mcdonalds.com/gb/en-gb/location/newport/isle-of-wight---st-georges-field/unit-4-newport-retail-park/8261747.html"
+    }
+  },
+  {
+    "type": "way",
+    "id": 37434459,
+    "nodes": [
+      [
+        -1.2898019,
+        50.7580378
+      ],
+      [
+        -1.2897712,
+        50.7580636
+      ],
+      [
+        -1.2888571,
+        50.7576683
+      ],
+      [
+        -1.2890208,
+        50.757629
+      ],
+      [
+        -1.2891429,
+        50.7575946
+      ],
+      [
+        -1.2891667,
+        50.7576352
+      ],
+      [
+        -1.2894703,
+        50.7575638
+      ],
+      [
+        -1.2894981,
+        50.7575673
+      ],
+      [
+        -1.2895378,
+        50.7575776
+      ],
+      [
+        -1.2900281,
+        50.7577735
+      ],
+      [
+        -1.2900741,
+        50.7577905
+      ],
+      [
+        -1.2899299,
+        50.7579428
+      ],
+      [
+        -1.2902838,
+        50.7580628
+      ],
+      [
+        -1.2903402,
+        50.7580826
+      ],
+      [
+        -1.2903319,
+        50.7580954
+      ],
+      [
+        -1.2903227,
+        50.7581115
+      ],
+      [
+        -1.2904681,
+        50.758153
+      ],
+      [
+        -1.2906996,
+        50.758209
+      ],
+      [
+        -1.2907263,
+        50.758215
+      ],
+      [
+        -1.2907348,
+        50.7583244
+      ],
+      [
+        -1.290638,
+        50.7585072
+      ],
+      [
+        -1.2905456,
+        50.7586843
+      ],
+      [
+        -1.2905128,
+        50.7587503
+      ],
+      [
+        -1.2900472,
+        50.7586621
+      ],
+      [
+        -1.290031,
+        50.7587078
+      ],
+      [
+        -1.289963,
+        50.7586965
+      ],
+      [
+        -1.2898655,
+        50.7587265
+      ],
+      [
+        -1.289781,
+        50.7587504
+      ],
+      [
+        -1.2894595,
+        50.7586875
+      ],
+      [
+        -1.2893026,
+        50.7586512
+      ],
+      [
+        -1.2892537,
+        50.7586215
+      ],
+      [
+        -1.2892447,
+        50.7585799
+      ],
+      [
+        -1.2892716,
+        50.7585348
+      ],
+      [
+        -1.2895096,
+        50.7585758
+      ],
+      [
+        -1.2895673,
+        50.7584652
+      ],
+      [
+        -1.2895874,
+        50.7584738
+      ],
+      [
+        -1.2897602,
+        50.7583312
+      ],
+      [
+        -1.2896114,
+        50.7582615
+      ],
+      [
+        -1.2898491,
+        50.7580715
+      ],
+      [
+        -1.2898019,
+        50.7580378
+      ]
+    ],
+    "tags": {
+      "industrial": "port",
+      "landuse": "commercial",
+      "name": "Red Funnel Terminal vehicle marshalling yard"
+    }
+  },
+  {
+    "type": "way",
+    "id": 43838183,
+    "nodes": [
+      [
+        -1.296955,
+        50.762793
+      ],
+      [
+        -1.296952,
+        50.7627402
+      ],
+      [
+        -1.2969427,
+        50.7626608
+      ],
+      [
+        -1.2967364,
+        50.7626713
+      ],
+      [
+        -1.2967509,
+        50.7628027
+      ],
+      [
+        -1.296955,
+        50.762793
+      ]
+    ],
+    "tags": {
+      "addr:city": "Cowes",
+      "addr:country": "GB",
+      "addr:county": "Isle Of Wight",
+      "addr:postcode": "PO31 7AR",
+      "amenity": "ferry_terminal",
+      "building": "yes",
+      "check_date": "2026-02-15",
+      "ferry": "yes",
+      "name": "Cowes Red Jet Terminal",
+      "operator": "Red Funnel",
+      "public_transport": "station",
+      "ref:GB:uprn": "10003334722",
+      "short_name": "Red Jet",
+      "wheelchair": "yes"
+    }
+  },
+  {
+    "type": "way",
+    "id": 115327569,
+    "nodes": [
+      [
+        -1.1456439,
+        50.7108231
+      ],
+      [
+        -1.1452814,
+        50.7107997
+      ],
+      [
+        -1.1452969,
+        50.7107033
+      ],
+      [
+        -1.145226,
+        50.7106987
+      ],
+      [
+        -1.1452331,
+        50.7106547
+      ],
+      [
+        -1.1456665,
+        50.7106826
+      ],
+      [
+        -1.1456439,
+        50.7108231
+      ]
+    ],
+    "tags": {
+      "addr:city": "Ryde",
+      "addr:country": "GB",
+      "addr:county": "Isle Of Wight",
+      "addr:postcode": "PO33 1QG",
+      "addr:street": "Brading Road",
+      "amenity": "fast_food",
+      "brand": "McDonald's",
+      "brand:wikidata": "Q38076",
+      "building": "commercial",
+      "check_date": "2026-08-06",
+      "check_date:opening_hours": "2024-08-31",
+      "contact:email": "01045@uk.mcd.com",
+      "contact:phone": "+44 1633 615077",
+      "contact:website": "https://www.mcdonalds.com/gb/en-gb/location/ryde/isle-of-wight-brading-road/brading-road/8261045.html",
+      "cuisine": "burger",
+      "delivery": "no",
+      "drive_through": "yes",
+      "fhrs:id": "1636382",
+      "indoor_seating": "yes",
+      "internet_access": "wlan",
+      "name": "McDonald's",
+      "opening_hours": "24/7",
+      "outdoor_seating": "yes",
+      "ref:GB:uprn": "10003321219",
+      "self_checkout": "yes",
+      "self_service": "yes",
+      "takeaway": "yes",
+      "toilets": "yes",
+      "toilets:access": "customers",
+      "toilets:wheelchair": "yes",
+      "wheelchair": "yes"
+    }
+  },
+  {
+    "type": "way",
+    "id": 30914400,
+    "nodes": [
+      [
+        -1.4118551,
+        50.903576
+      ],
+      [
+        -1.411704,
+        50.9036035
+      ],
+      [
+        -1.4117406,
+        50.9037026
+      ],
+      [
+        -1.4116501,
+        50.9037422
+      ],
+      [
+        -1.4111345,
+        50.9038287
+      ],
+      [
+        -1.4111214,
+        50.9037925
+      ],
+      [
+        -1.4104679,
+        50.9039046
+      ],
+      [
+        -1.410097,
+        50.9030319
+      ],
+      [
+        -1.410152,
+        50.9030239
+      ],
+      [
+        -1.4101394,
+        50.9029866
+      ],
+      [
+        -1.4101136,
+        50.9029308
+      ],
+      [
+        -1.4100945,
+        50.9028895
+      ],
+      [
+        -1.4110305,
+        50.9027284
+      ],
+      [
+        -1.4110681,
+        50.9027184
+      ],
+      [
+        -1.4110724,
+        50.902726
+      ],
+      [
+        -1.4110901,
+        50.9027266
+      ],
+      [
+        -1.4111039,
+        50.9027622
+      ],
+      [
+        -1.41113,
+        50.9028294
+      ],
+      [
+        -1.4111368,
+        50.9028469
+      ],
+      [
+        -1.411243,
+        50.9028283
+      ],
+      [
+        -1.4119873,
+        50.9035106
+      ],
+      [
+        -1.4118373,
+        50.9035355
+      ],
+      [
+        -1.4118551,
+        50.903576
+      ]
+    ],
+    "tags": {
+      "addr:city": "Southampton",
+      "addr:country": "GB",
+      "addr:housename": "IKEA Southampton",
+      "addr:postcode": "SO15 1GY",
+      "addr:street": "West Quay Road",
+      "brand": "IKEA",
+      "brand:wikidata": "Q54078",
+      "building": "retail",
+      "check_date": "2026-09-19",
+      "name": "IKEA",
+      "official_name": "IKEA Southampton",
+      "opening_hours": "Mo-Fr 09:30-21:00; Sa 09:00-21:00; Su 10:00-17:00",
+      "operator": "IKEA International Group",
+      "phone": "+44 20 3645 0000",
+      "ref:store": "125",
+      "shop": "furniture",
+      "source": "Bing",
+      "website": "https://www.ikea.com/gb/en/stores/southampton/",
+      "wikidata": "Q126165259",
+      "wikimedia_commons": "Category:IKEA Southampton"
+    }
+  },
+  {
+    "type": "relation",
+    "id": 3367404,
+    "nodes": [
+      [
+        -1.4110305,
+        50.9027284
+      ],
+      [
+        -1.4100945,
+        50.9028895
+      ],
+      [
+        -1.4100897,
+        50.90288
+      ],
+      [
+        -1.4100303,
+        50.9028898
+      ],
+      [
+        -1.4100141,
+        50.9028512
+      ],
+      [
+        -1.4099986,
+        50.9028145
+      ],
+      [
+        -1.4100154,
+        50.9028117
+      ],
+      [
+        -1.4100415,
+        50.9028072
+      ],
+      [
+        -1.4097598,
+        50.9021306
+      ],
+      [
+        -1.4098878,
+        50.9021058
+      ],
+      [
+        -1.4098852,
+        50.9020985
+      ],
+      [
+        -1.40985,
+        50.9020921
+      ],
+      [
+        -1.4098225,
+        50.9020861
+      ],
+      [
+        -1.4097982,
+        50.9020737
+      ],
+      [
+        -1.4097806,
+        50.902061
+      ],
+      [
+        -1.4097701,
+        50.9020466
+      ],
+      [
+        -1.4097608,
+        50.9020211
+      ],
+      [
+        -1.4097618,
+        50.9020038
+      ],
+      [
+        -1.4097679,
+        50.9019878
+      ],
+      [
+        -1.4097762,
+        50.9019715
+      ],
+      [
+        -1.4097847,
+        50.9019589
+      ],
+      [
+        -1.4097997,
+        50.901946
+      ],
+      [
+        -1.4098217,
+        50.9019353
+      ],
+      [
+        -1.4098408,
+        50.9019291
+      ],
+      [
+        -1.4098632,
+        50.9019251
+      ],
+      [
+        -1.4098896,
+        50.9019229
+      ],
+      [
+        -1.4099144,
+        50.9019226
+      ],
+      [
+        -1.4099408,
+        50.9019276
+      ],
+      [
+        -1.4099659,
+        50.9019354
+      ],
+      [
+        -1.4099856,
+        50.9019437
+      ],
+      [
+        -1.4099993,
+        50.9019491
+      ],
+      [
+        -1.4100212,
+        50.9019459
+      ],
+      [
+        -1.4100383,
+        50.9019437
+      ],
+      [
+        -1.4100465,
+        50.9019283
+      ],
+      [
+        -1.4100585,
+        50.9019137
+      ],
+      [
+        -1.4100743,
+        50.9019032
+      ],
+      [
+        -1.4100906,
+        50.9018947
+      ],
+      [
+        -1.4101077,
+        50.9018871
+      ],
+      [
+        -1.4101277,
+        50.9018811
+      ],
+      [
+        -1.4101498,
+        50.9018782
+      ],
+      [
+        -1.4101701,
+        50.9018773
+      ],
+      [
+        -1.4101916,
+        50.9018773
+      ],
+      [
+        -1.410214,
+        50.9018815
+      ],
+      [
+        -1.410235,
+        50.901887
+      ],
+      [
+        -1.410254,
+        50.9018941
+      ],
+      [
+        -1.4102712,
+        50.9019039
+      ],
+      [
+        -1.4102865,
+        50.9019154
+      ],
+      [
+        -1.410299,
+        50.9019286
+      ],
+      [
+        -1.4103093,
+        50.9019459
+      ],
+      [
+        -1.4103119,
+        50.9019623
+      ],
+      [
+        -1.410309,
+        50.9019804
+      ],
+      [
+        -1.4103026,
+        50.902
+      ],
+      [
+        -1.4103706,
+        50.9020449
+      ],
+      [
+        -1.4109604,
+        50.9026568
+      ],
+      [
+        -1.4110305,
+        50.9027284
+      ]
+    ],
+    "tags": {
+      "access": "yes",
+      "amenity": "parking",
+      "building": "yes",
+      "capacity": "815",
+      "fee": "yes",
+      "name": "IKEA",
+      "parking": "multi-storey",
+      "type": "multipolygon",
+      "wheelchair": "yes"
+    }
+  }
+]
