@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { WorkProps } from '../lib/api';
 import { span } from '../lib/dates';
 import { miles } from '../lib/units';
@@ -5,16 +6,18 @@ import { impactColour, impactLabel, titleCase } from '../lib/words';
 
 type Props = {
   works: WorkProps[];
+  /** The list's day and area. When it changes the list is redrawn, its first rows arriving one after another. */
+  listKey: string;
   hovered: string | null;
   onHover: (ref: string | null) => void;
   onSelect: (ref: string) => void;
 };
 
-export function WorkList({ works, hovered, onHover, onSelect }: Props) {
+export function WorkList({ works, listKey, hovered, onHover, onSelect }: Props) {
   return (
-    <ul className="works" onMouseLeave={() => onHover(null)}>
-      {works.map((w) => (
-        <li key={w.workReference}>
+    <ul key={listKey} className="works" onMouseLeave={() => onHover(null)}>
+      {works.map((w, i) => (
+        <li key={w.workReference} style={{ '--i': Math.min(i, 10) } as CSSProperties}>
           <button
             type="button"
             className={`work${w.alongM !== undefined ? ' work--along' : ''}${hovered === w.workReference ? ' is-hovered' : ''}`}
