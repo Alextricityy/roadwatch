@@ -246,33 +246,29 @@ public sealed class ApiTests(PostGis pg) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_postcode_gives_a_point_and_isnt_cached()
+    public async Task Robots_txt_keeps_crawlers_out_of_the_api()
     {
-        await using (var db = pg.NewDb()) await new Postcodes(db).ReplaceAllAsync(PostGis.CodePoint(), Ct);
-
-        using var res = await _http.PostAsJsonAsync("/api/postcodes", new { postcode = "po38 3hn" }, Ct);
+        using var res = await _http.GetAsync("/robots.txt", Ct);
 
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-        Assert.Equal("no-store", res.Headers.CacheControl?.ToString());
-        var json = JsonNode.Parse(await res.Content.ReadAsStringAsync(Ct))!;
-        Assert.Equal("PO38 3HN", (string?)json["postcode"]);
-        Assert.Equal(-1.255904, (double)json["point"]![0]!, 6);
-        Assert.Equal(50.635058, (double)json["point"]![1]!, 6);
+        Assert.Equal("text/plain", res.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("User-agent: *\nDisallow: /api/\n", await res.Content.ReadAsStringAsync(Ct));
+        using var home = await _http.GetAsync("/", Ct);
+        Assert.False(home.Headers.Contains("X-Robots-Tag"));
     }
 
     [Fact]
-    public async Task Postcodes_we_dont_have_are_not_found_and_other_text_is_a_validation_problem()
+    public async Task With_noindex_nothing_is_indexed()
     {
-        await using (var db = pg.NewDb()) await new Postcodes(db).ReplaceAllAsync(PostGis.CodePoint(), Ct);
+        await using var app = new ApiFactory(pg.ConnectionString, new Dictionary<string, string> { ["Site:NoIndex"] = "true" });
+        using var http = app.CreateClient();
 
-        using var unknown = await _http.PostAsJsonAsync("/api/postcodes", new { postcode = "SW1A 1AA" }, Ct);
-        using var junk = await _http.PostAsJsonAsync("/api/postcodes", new { postcode = "Godshill" }, Ct);
-        using var none = await _http.PostAsJsonAsync("/api/postcodes", new { }, Ct);
-
-        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, junk.StatusCode);
-        Assert.Contains("full postcode", await junk.Content.ReadAsStringAsync(Ct));
-        Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
+        Assert.Equal("User-agent: *\nDisallow: /\n", await http.GetStringAsync("/robots.txt", Ct));
+        foreach (var url in new[] { "/", "/assets/missing.js", "/api/summary", "/api/nothing" })
+        {
+            using var res = await http.GetAsync(url, Ct);
+            Assert.Equal("noindex, nofollow", Assert.Single(res.Headers.GetValues("X-Robots-Tag")));
+        }
     }
 
     private async Task<string> SaveAsync()

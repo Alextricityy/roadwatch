@@ -121,11 +121,19 @@ a reverse proxy (Coolify's Traefik on the VPS) is the only way in. Don't publish
 
 ### Deploying
 
-One Coolify "Docker Compose" resource from `compose.yaml` (ADR 0009): set `POSTGRES_PASSWORD`, give the `api` service
-its domain on port 8080 with health check path `/health`. The database is never published.
+One Coolify "Docker Compose" resource from `compose.yaml` (ADR 0009) at `https://roadwatch.alexsell.co.uk`:
 
-After the first deploy, load the data once (both steps are safe to repeat). `<api>` is the API container's name
-(`docker ps --filter name=api-`):
+- DNS: `A roadwatch.alexsell.co.uk` → the VPS's IP.
+- The repo is private: add Coolify's deploy key to it as a read-only deploy key, and use "Private Repository (with
+  Deploy Key)".
+- Variables: `POSTGRES_PASSWORD` (`openssl rand -hex 24`), and `NOINDEX=true` until launch, which keeps search
+  engines out (`X-Robots-Tag` on every response and a robots.txt that disallows everything). Set it to `false` and
+  redeploy to launch; robots.txt then keeps crawlers out of `/api/` only.
+- Domain on the `api` service: `https://roadwatch.alexsell.co.uk:8080`, health check path `/health`. The database is
+  never published.
+
+After the first deploy, load the data once (both steps are safe to repeat; together about three minutes, most of it
+downloading). `<api>` is the API container's name (`docker ps --filter name=api-`):
 
 ```bash
 docker exec <api> dotnet /importer/Roadwatch.Importer.dll --month previous --authority 2114 --cache /data/cache --delete-archive
@@ -143,7 +151,12 @@ other backups. The database container is `db-<same suffix>`.
 
 Restore saved routes: `docker exec -i <db> pg_restore -U roadwatch -d roadwatch --clean --if-exists -t routes < routes-<date>.dump`.
 Production loads the Isle of Wight (`2114`) until the live feed decides the area. Uptime Kuma on Phyrexia should
-watch `https://<domain>/health`.
+watch `https://roadwatch.alexsell.co.uk/health`.
+
+Sizes, from a rehearsal of exactly these steps on 2026-12-07 (November 2026, Isle of Wight): 2,385 events and 733
+works, a 202 MB database, a 777 MB download cache (OS Open Roads; the month's archive is deleted once imported). The
+API uses about 100 MiB and the database about 260 MiB at rest; during the import they peaked at 1.85 GiB (the
+importer runs in the API's container) and 874 MiB, so `compose.yaml` limits them to 2 GB and 1 GB.
 
 ## Tests
 
