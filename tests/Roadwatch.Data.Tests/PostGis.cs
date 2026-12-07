@@ -38,7 +38,7 @@ public sealed class PostGis : IAsyncLifetime
     public async Task ResetAsync()
     {
         await using var db = NewDb();
-        await db.Database.ExecuteSqlRawAsync("TRUNCATE events, works, work_states, routes, road_links, road_nodes, road_squares");
+        await db.Database.ExecuteSqlRawAsync("TRUNCATE events, works, work_states, routes, road_links, road_nodes, road_squares, postcodes");
     }
 
     public static IngestItem Item(string fixture)
@@ -50,6 +50,11 @@ public sealed class PostGis : IAsyncLifetime
     public static IReadOnlyList<string> Lifecycle() =>
         [.. Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures"), "lifecycle-*.json")
             .Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal)];
+
+    /// <summary>The Code-Point Open sample's postcodes, as the importer reads them (the one without a location is skipped).</summary>
+    public static List<Core.Postcodes.PostcodePoint> CodePoint() =>
+        [.. File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Fixtures", "codepoint-sample.csv"))
+            .Select(Core.Postcodes.Postcode.ParseCodePointLine).OfType<Core.Postcodes.PostcodePoint>()];
 
     /// <summary>The fixture's road links, as the shapefile reader would produce them.</summary>
     public static List<RoadLinkRecord> Roads()

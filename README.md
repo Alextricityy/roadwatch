@@ -6,7 +6,7 @@ running late.
 It's built on the Department for Transport's [Street Manager](https://department-for-transport-streetmanager.github.io/street-manager-docs/open-data/)
 open data: every permit for street and road works in England, about a million events a month.
 
-> **Status: milestone 3 of 6.** Draw your route and see the works on it, any day, from the archive. The live feed,
+> **Status: milestone 3 of 6.** Plan your route from postcodes or the map and see the works on it, any day, from the archive. The live feed,
 > deployment and alerts are next. See the [roadmap](#roadmap).
 
 ![The demo route from Newport to Ventnor on Monday 16 November: five jobs along it in journey order, with the High
@@ -39,7 +39,8 @@ flowchart LR
   shows as open on Saturday, and a job still going after its planned end is flagged as overrunning
   ([ADR 0006](docs/adr/0006-impact-per-day-from-state-history.md)).
 - **Routes are planned inside PostgreSQL** with pgRouting on the Ordnance Survey's open road network, so the points
-  people draw (usually their home and work) never go to a third-party router. A saved route is a secret link: only
+  people draw and the postcodes they type (usually their home and work) never go to a third-party router or
+  geocoder: postcodes come from OS Code-Point Open in the same database ([ADR 0010](docs/adr/0010-postcodes-in-the-database.md)). A saved route is a secret link: only
   its hash is stored, and the link keeps the token after `#`, which browsers never send to a server
   ([ADR 0008](docs/adr/0008-routes-planned-in-the-database.md)).
 - **No message broker:** the database is the log and the queue ([ADR 0003](docs/adr/0003-no-message-broker.md)).
@@ -66,11 +67,12 @@ dotnet run --project src/Roadwatch.AppHost
 ```
 
 The Aspire dashboard opens with the database, the API and the web app. Press **Start** on `importer`. It loads
-November 2026 for the Isle of Wight, then the roads around it, then plans the demo route. The first run downloads
-the month's archive (about 1 GB) and OS Open Roads (about 590 MB) into `.data/`, which git ignores; after that it
+November 2026 for the Isle of Wight, then the roads around it, then every postcode in Great Britain, then plans the
+demo route. The first run downloads the month's archive (about 1 GB), OS Open Roads (about 590 MB) and OS Code-Point
+Open (about 15 MB) into `.data/`, which git ignores; after that it
 takes about half a minute.
 
-Then open the `web` URL from the dashboard and press **See the demo route**, or **Draw your route**. Try
+Then open the `web` URL from the dashboard and press the demo route, or **Plan a route** and type two postcodes (try `PO30 1AE` to `PO38 3HN`). Try
 `?day=2026-11-14&work=RF102BT0501000034598` for the Godshill closure on a weekend.
 
 The API:
@@ -81,6 +83,7 @@ GET /api/works?bbox=-1.6,50.57,-1.06,50.77&date=2026-11-16    works on the road 
 GET /api/days?bbox=-1.6,50.57,-1.06,50.77&from=2026-11-09     works per day for two weeks, by impact
 GET /api/works/RF102BT0501000034598                           one work with its timeline
 
+POST /api/postcodes {"postcode": "PO30 1AE"}                 where a postcode is: {"postcode", "point": [lon, lat]}, or 404
 POST /api/plans   {"points": [[lon, lat], ...]}                plan a route along roads, without saving it
 POST /api/routes  {"points": [...], "name": "Commute"}         save a route; the response's token is its secret link
 GET|DELETE /api/route                     (Route-Token header)  a saved route, or delete it
@@ -134,7 +137,7 @@ downloading). `<api>` is the API container's name (`docker ps --filter name=api-
 
 ```bash
 docker exec <api> dotnet /importer/Roadwatch.Importer.dll --month previous --authority 2114 --cache /data/cache --delete-archive
-docker exec <api> dotnet /importer/Roadwatch.Importer.dll --roads --demo-route --cache /data/cache
+docker exec <api> dotnet /importer/Roadwatch.Importer.dll --roads --postcodes --demo-route --cache /data/cache
 ```
 
 Then two lines in the VPS's crontab (`crontab -e` as root): the month's works on the 2nd (the archive lands on the
@@ -192,7 +195,9 @@ email for alerts, from milestone 5), deleted in one click. A route nobody opens 
 Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/),
 from the Department for Transport's Street Manager.
 
-Contains OS data © Crown copyright and database right 2026 (OS Open Roads, Open Government Licence v3.0).
+Contains OS data © Crown copyright and database right 2026 (OS Open Roads and OS Code-Point Open, Open Government
+Licence v3.0). Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics
+data © Crown copyright and database right 2026.
 
 ## Licence
 

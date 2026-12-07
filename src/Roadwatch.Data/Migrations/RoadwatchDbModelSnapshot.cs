@@ -25,6 +25,23 @@ namespace Roadwatch.Data.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Roadwatch.Data.PostcodeLocation", b =>
+                {
+                    b.Property<string>("Postcode")
+                        .HasColumnType("text")
+                        .HasColumnName("postcode");
+
+                    b.Property<Point>("Location")
+                        .IsRequired()
+                        .HasColumnType("geometry(Point,27700)")
+                        .HasColumnName("location");
+
+                    b.HasKey("Postcode")
+                        .HasName("pk_postcodes");
+
+                    b.ToTable("postcodes", (string)null);
+                });
+
             modelBuilder.Entity("Roadwatch.Data.RoadLink", b =>
                 {
                     b.Property<long>("Id")
