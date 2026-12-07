@@ -245,6 +245,36 @@ public sealed class ApiTests(PostGis pg) : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task A_postcode_gives_a_point_and_isnt_cached()
+    {
+        await using (var db = pg.NewDb()) await new Postcodes(db).ReplaceAllAsync(PostGis.CodePoint(), Ct);
+
+        using var res = await _http.PostAsJsonAsync("/api/postcodes", new { postcode = "po38 3hn" }, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal("no-store", res.Headers.CacheControl?.ToString());
+        var json = JsonNode.Parse(await res.Content.ReadAsStringAsync(Ct))!;
+        Assert.Equal("PO38 3HN", (string?)json["postcode"]);
+        Assert.Equal(-1.255904, (double)json["point"]![0]!, 6);
+        Assert.Equal(50.635058, (double)json["point"]![1]!, 6);
+    }
+
+    [Fact]
+    public async Task Postcodes_we_dont_have_are_not_found_and_other_text_is_a_validation_problem()
+    {
+        await using (var db = pg.NewDb()) await new Postcodes(db).ReplaceAllAsync(PostGis.CodePoint(), Ct);
+
+        using var unknown = await _http.PostAsJsonAsync("/api/postcodes", new { postcode = "SW1A 1AA" }, Ct);
+        using var junk = await _http.PostAsJsonAsync("/api/postcodes", new { postcode = "Godshill" }, Ct);
+        using var none = await _http.PostAsJsonAsync("/api/postcodes", new { }, Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, junk.StatusCode);
+        Assert.Contains("full postcode", await junk.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
+    }
+
     private async Task<string> SaveAsync()
     {
         using var res = await _http.PostAsJsonAsync("/api/routes",

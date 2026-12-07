@@ -120,6 +120,15 @@ public sealed class SavedRoute
     public DateTimeOffset LastViewedAt { get; set; }
 }
 
+/// <summary>A postcode's centre, from OS Code-Point Open, so typed postcodes are found without a third party (ADR 0010).</summary>
+public sealed class PostcodeLocation
+{
+    /// <summary>Upper case with one space before the inward code: "PO30 1AE" (<see cref="Roadwatch.Core.Postcodes.Postcode"/>).</summary>
+    public required string Postcode { get; set; }
+    /// <summary>British National Grid.</summary>
+    public required Point Location { get; set; }
+}
+
 /// <summary>A 100 km OS grid square whose roads have been imported, so the importer knows what's done.</summary>
 public sealed class RoadSquare
 {
