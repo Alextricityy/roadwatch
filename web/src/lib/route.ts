@@ -1,7 +1,7 @@
-import type { LonLat } from './api';
+import type { LonLat, Place } from './api';
 
-/** One end of a route: where it is, and the postcode it came from if it was typed rather than clicked. */
-export type Stop = { at: LonLat; postcode: string | null };
+/** One end of a route: where it is, and what it's called if it was found by name or postcode rather than clicked. */
+export type Stop = { at: LonLat; label: string | null };
 
 /** What a point on the map is: the start, the destination, or a stop on the way. */
 export type PointRole = 'start' | 'end' | 'via';
@@ -15,11 +15,19 @@ export function rolesOf(points: readonly LonLat[]): { at: LonLat; role: PointRol
   }));
 }
 
-/** UK postcodes as typed: "po30 1ae" and "PO301AE" give "PO30 1AE"; null if it isn't shaped like one. Same rule as the server. */
-export function normalisePostcode(typed: string): string | null {
-  if (typed.length > 16) return null;
-  const m = /^([A-Z]{1,2}[0-9][A-Z0-9]?)([0-9][A-Z]{2})$/.exec(typed.replace(/\s+/g, '').toUpperCase());
-  return m ? `${m[1]} ${m[2]}` : null;
+/** How a found place reads once chosen: "McDonald's, Newport"; a postcode or a county-less place by its name alone. */
+export function placeLabel(p: Place): string {
+  return p.detail ? `${p.name}, ${p.detail}` : p.name;
+}
+
+/** "Fast food in Newport", "Town in Isle of Wight", "Postcode". */
+export function placeKind(p: Place): string {
+  return p.detail ? `${p.kind} in ${p.detail}` : p.kind;
+}
+
+/** Whether typed text is enough to search for: three letters or digits, as the server asks. */
+export function searchable(typed: string): boolean {
+  return typed.replace(/[^\p{L}\p{N}]/gu, '').length >= 3;
 }
 
 /**

@@ -287,7 +287,8 @@ export function WorksMap(props: Props) {
     if (!focus.always && w > visibleWest && view.contains([w, s]) && view.contains([e, n]) && m.getZoom() >= 13) return;
     const point = w === e && s === n;
     m.fitBounds(focus.bounds as LngLatBoundsLike, {
-      padding: 64,
+      // More at the top: a route pin stands above its point, and the planner's hint sits over the top of the map.
+      padding: { top: 112, right: 64, bottom: 64, left: 64 },
       maxZoom: point ? 14 : 16,
       duration: reducedMotion() ? 0 : 900,
       easing: expoOut,

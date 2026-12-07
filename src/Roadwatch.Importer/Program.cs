@@ -3,9 +3,10 @@
 //   works  a month of the Street Manager archive         --month 2026-11|previous [--authority 2114] [--delete-archive]
 //   roads  OS Open Roads around the areas with works     --roads
 //   postcodes  OS Code-Point Open, all of GB              --postcodes
+//   places OS Open Names (GB) and OpenStreetMap places    --places [--osm-region europe/united-kingdom/england]
 //   demo   (re)plan the public demo route                --demo-route
 //
-//   dotnet run --project src/Roadwatch.Importer -- --month 2026-11 --authority 2114 --roads --postcodes --demo-route
+//   dotnet run --project src/Roadwatch.Importer -- --month 2026-11 --authority 2114 --roads --postcodes --places --demo-route
 //   dotnet run --project src/Roadwatch.Importer -- --month 2026-11 --list-authorities   (no database needed)
 //
 // Through the AppHost it's an explicit-start resource: press Start in the Aspire dashboard. Settings come from
@@ -24,7 +25,7 @@ using Roadwatch.Data;
 using Roadwatch.Importer;
 
 // A bare flag needs a value for the configuration binder.
-string[] flags = ["--list-authorities", "--roads", "--postcodes", "--demo-route", "--delete-archive"];
+string[] flags = ["--list-authorities", "--roads", "--postcodes", "--places", "--demo-route", "--delete-archive"];
 args = [.. args.Select(a => flags.Contains(a) ? a + "=true" : a)];
 var builder = Host.CreateApplicationBuilder(args);
 builder.Configuration.AddCommandLine(args, new Dictionary<string, string>
@@ -36,6 +37,8 @@ builder.Configuration.AddCommandLine(args, new Dictionary<string, string>
     ["--list-authorities"] = "Import:ListAuthorities",
     ["--roads"] = "Import:Roads",
     ["--postcodes"] = "Import:Postcodes",
+    ["--places"] = "Import:Places",
+    ["--osm-region"] = "Import:OsmRegion",
     ["--demo-route"] = "Import:DemoRoute",
     ["--delete-archive"] = "Import:DeleteArchive",
 });
@@ -57,6 +60,7 @@ if (!string.IsNullOrWhiteSpace(opts.Month) && !await ImportWorksAsync()) return 
 if (opts.ListAuthorities) { await host.StopAsync(); return 0; }
 if (opts.Roads) await ImportRoadsAsync();
 if (opts.Postcodes) await ImportPostcodesAsync();
+if (opts.Places) await ImportPlacesAsync();
 if (opts.DemoRoute) await PlanDemoRouteAsync();
 await host.StopAsync();
 return 0;
@@ -169,6 +173,21 @@ async Task ImportPostcodesAsync()
     Log.PostcodesImported(log, loaded, sw.Elapsed.TotalSeconds);
 }
 
+// Every named place in GB from OS, and the shops, cafés and landmarks in the OpenStreetMap region, replacing the last
+// import (ADR 0011). Minutes rather than seconds: England's extract is ~1.7 GB, read twice.
+async Task ImportPlacesAsync()
+{
+    var names = await Download.EnsureCachedAsync(http, OpenNamesDownload.Gb, Path.Combine(cacheDir, "places", OpenNamesDownload.CacheName), log, ct);
+    var osm = await Download.EnsureCachedAsync(http, OsmExtract.Url(opts.OsmRegion), Path.Combine(cacheDir, "places", OsmExtract.CacheName(opts.OsmRegion)), log, ct);
+    var sw = Stopwatch.StartNew();
+    int fromOs = 0, fromOsm = 0;
+    var all = OpenNamesDownload.Read(names).Select(p => { fromOs++; return p; })
+        .Concat(OsmExtract.Read(osm).Select(p => { fromOsm++; return p; }));
+    await using var scope = host.Services.CreateAsyncScope();
+    var loaded = await scope.ServiceProvider.GetRequiredService<Places>().ReplaceAllAsync(all, ct);
+    Log.PlacesImported(log, loaded, fromOs, fromOsm, opts.OsmRegion, sw.Elapsed.TotalSeconds);
+}
+
 async Task PlanDemoRouteAsync()
 {
     await using var scope = host.Services.CreateAsyncScope();
@@ -190,13 +209,17 @@ internal sealed class ImportOptions
     public string Month { get; set; } = "";
     /// <summary>Highway authority SWA code to keep (e.g. 2114 = Isle of Wight Council). Empty = all of England.</summary>
     public string? Authority { get; set; }
-    /// <summary>Downloads are kept here: <c>archive/</c> for Street Manager, <c>roads/</c> for OS Open Roads, <c>postcodes/</c> for Code-Point Open.</summary>
+    /// <summary>Downloads are kept here: <c>archive/</c> for Street Manager, <c>roads/</c> for OS Open Roads, <c>postcodes/</c> for Code-Point Open, <c>places/</c> for OS Open Names and OpenStreetMap.</summary>
     public string CacheDir { get; set; } = ".data";
     public int BatchSize { get; set; } = 5000;
     public bool ListAuthorities { get; set; }
     public bool Roads { get; set; }
     /// <summary>OS Code-Point Open, for typing a postcode instead of clicking the map.</summary>
     public bool Postcodes { get; set; }
+    /// <summary>OS Open Names and OpenStreetMap, for typing a place's name.</summary>
+    public bool Places { get; set; }
+    /// <summary>The Geofabrik extract to take OpenStreetMap places from. England, where the works are.</summary>
+    public string OsmRegion { get; set; } = "europe/united-kingdom/england";
     public bool DemoRoute { get; set; }
     /// <summary>Delete the month's archive once it has been imported.</summary>
     public bool DeleteArchive { get; set; }
