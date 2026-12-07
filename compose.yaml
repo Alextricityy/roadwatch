@@ -16,8 +16,13 @@ services:
         condition: service_healthy
     environment:
       ConnectionStrings__roadwatch: Host=db;Port=5432;Database=roadwatch;Username=roadwatch;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD};GSS Encryption Mode=Disable
+      # true: X-Robots-Tag noindex on everything and a robots.txt that disallows all. Set false on launch day.
+      Site__NoIndex: ${NOINDEX:-false}
     volumes:
       - importer-cache:/data/cache
+    # About 100 MiB at rest. The monthly import runs in here too: 1.85 GiB peak (page cache from the download
+    # included) in the 2026-12-07 rehearsal of the README's two import commands.
+    mem_limit: 2g
     expose:
       - '8080'
     # ports: ['8080:8080']   # local only; Coolify's Traefik is the way in on the VPS
@@ -38,6 +43,8 @@ services:
       POSTGRES_DB: roadwatch
     volumes:
       - roadwatch-db:/var/lib/postgresql/data
+    # About 260 MiB at rest, 874 MiB peak during the same rehearsal (Isle of Wight; database 202 MB on disk).
+    mem_limit: 1g
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U roadwatch -d roadwatch']
       interval: 10s
