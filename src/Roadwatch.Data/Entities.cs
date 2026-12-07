@@ -129,6 +129,29 @@ public sealed class PostcodeLocation
     public required Point Location { get; set; }
 }
 
+/// <summary>
+/// A named place to search for (ADR 0011): a town, street or landmark from OS Open Names, or a business from
+/// OpenStreetMap. Replaced whole by each import, so it has no identity beyond the row.
+/// </summary>
+public sealed class Place
+{
+    public long Id { get; set; }
+    /// <summary>As shown: "McDonald's".</summary>
+    public required string Name { get; set; }
+    /// <summary>The name as search text (<see cref="Roadwatch.Core.Places.PlaceText.Key"/>): "mcdonalds".</summary>
+    public required string NameKey { get; set; }
+    /// <summary>A space, the name's key, then the other words it's found by (brand, operator, other-language name).</summary>
+    public required string Search { get; set; }
+    /// <summary>What it is, for a person: "Town", "Road", "Fast food".</summary>
+    public required string Kind { get; set; }
+    /// <summary>The town or county it's in, if the source says. Otherwise a search names the nearest settlement.</summary>
+    public string? Locality { get; set; }
+    /// <summary>How far a search reaches for it (a divisor of its distance); above 1 only for settlements.</summary>
+    public short Weight { get; set; }
+    /// <summary>British National Grid.</summary>
+    public required Point Location { get; set; }
+}
+
 /// <summary>A 100 km OS grid square whose roads have been imported, so the importer knows what's done.</summary>
 public sealed class RoadSquare
 {

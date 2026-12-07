@@ -21,4 +21,18 @@ They hold works data only: no personal data fields.
   Contains Royal Mail data © Royal Mail copyright and database right 2026; Contains National Statistics data © Crown
   copyright and database right 2026.
 
+- `opennames-sample.csv`: eleven lines copied unchanged from OS Open Names (October 2026 release, `Data/SZ48.csv`,
+  `SU40.csv` and `ST28.csv`). Newport on the Isle of Wight (a town) and Newport in Wales (a city, listed as
+  "Casnewydd" with "Newport" as its English name), Southampton, Cowes, East Cowes and Godshill; Newport Road in Cowes
+  twice (the whole road and a section of it); East Cowes Ferry Terminal; Medina College, whose type is a quoted list
+  ("Further Education,Secondary Education"); and the postcode `PO30 1AE`, which is skipped. Contains OS data ©
+  Crown copyright and database right 2026.
+- `osm-sample.json`: eleven OpenStreetMap elements from Geofabrik's Isle of Wight and Hampshire extracts (December
+  2026), tags copied unchanged, positions to OSM's 7 decimal places, written out with OsmSharp. Three Red Funnel ferry terminals
+  (`Red Funnel`, `Red Funnel Terminal 1` in Southampton, and `Cowes Red Jet Terminal`, a building, operator Red
+  Funnel), a café run by Red Funnel (`Steam`), McDonald's in Newport (two nodes) and Ryde (a building), and two that
+  aren't places: a bus stop called "Red Funnel Terminal" and the terminal's marshalling yard (land use). From
+  Hampshire, IKEA Southampton (a building, shop=furniture) and its multi-storey car park, a multipolygon also named
+  "IKEA". Ways carry their nodes' positions, and the multipolygon its outer ways' positions in turn. © OpenStreetMap contributors, Open Database Licence.
+
 To add more, copy members out of an archive zip unchanged (`unzip -p permit/2026/11.zip '<member>' > file.json`).

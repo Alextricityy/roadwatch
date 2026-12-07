@@ -49,6 +49,9 @@ export type RouteRules = { maxPoints: number; maxNameLength: number; expireAfter
 
 /** [longitude, latitude] */
 export type LonLat = [number, number];
+
+/** A place found by name or postcode. `detail` is the town or county it's in, when there's one to say. */
+export type Place = { name: string; kind: string; detail: string | null; point: LonLat };
 export type Plan = { line: LineString; lengthM: number; durationS: number };
 export type SavedRoute = Plan & {
   name: string | null;
@@ -105,9 +108,12 @@ export const api = {
   routeDays: (token: string, from: IsoDay, days: number, signal?: AbortSignal) =>
     get<DayCount[]>(`/api/route/days?from=${from}&days=${days}`, signal, token),
   deleteRoute: (token: string) => call<void>('DELETE', '/api/route', { token }),
-  /** POST so the postcode (usually someone's home or work) stays out of URLs and logs. 404 if it isn't one we have. */
-  postcode: (postcode: string, signal?: AbortSignal) =>
-    call<{ postcode: string; point: LonLat }>('POST', '/api/postcodes', { body: { postcode }, signal }),
+  /**
+   * Places whose name starts with what's typed (or a full postcode), nearest `near` first. POST so what's typed and
+   * where the map is (often someone's home or work) stay out of URLs and logs.
+   */
+  places: (query: string, near: LonLat | null, signal?: AbortSignal) =>
+    call<{ places: Place[] }>('POST', '/api/places', { body: { query, near }, signal }).then((r) => r.places),
 };
 
 /** An error in words for the page: the API's own reason when it gave one. */

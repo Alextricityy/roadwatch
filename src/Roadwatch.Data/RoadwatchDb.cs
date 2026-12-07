@@ -14,12 +14,14 @@ public sealed class RoadwatchDb(DbContextOptions<RoadwatchDb> options) : DbConte
     public DbSet<RoadSquare> RoadSquares => Set<RoadSquare>();
     public DbSet<SavedRoute> Routes => Set<SavedRoute>();
     public DbSet<PostcodeLocation> Postcodes => Set<PostcodeLocation>();
+    public DbSet<Place> Places => Set<Place>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var b = modelBuilder;
         b.HasPostgresExtension("postgis");
         b.HasPostgresExtension("pgrouting");
+        b.HasPostgresExtension("pg_trgm");
 
         b.Entity<StoredEvent>(e =>
         {
@@ -80,6 +82,16 @@ public sealed class RoadwatchDb(DbContextOptions<RoadwatchDb> options) : DbConte
             e.ToTable("postcodes");
             e.HasKey(x => x.Postcode);
             e.Property(x => x.Location).HasColumnType($"geometry(Point,{Bng.Srid})");
+        });
+
+        // Searched by trigrams of the search text ("starts a word" is a LIKE, which a trigram index serves), and the
+        // nearest settlement found by distance, for places whose source doesn't say what town they're in.
+        b.Entity<Place>(e =>
+        {
+            e.ToTable("places");
+            e.Property(x => x.Location).HasColumnType($"geometry(Point,{Bng.Srid})");
+            e.HasIndex(x => x.Search).HasMethod("gin").HasOperators("gin_trgm_ops");
+            e.HasIndex(x => x.Location).HasMethod("gist").HasFilter("weight > 1");
         });
 
         b.Entity<SavedRoute>(e =>

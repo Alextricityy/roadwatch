@@ -26,6 +26,7 @@ public static class Registration
         builder.Services.AddScoped<Router>();
         builder.Services.AddScoped<RouteStore>();
         builder.Services.AddScoped<Postcodes>();
+        builder.Services.AddScoped<Places>();
         return builder;
     }
 }

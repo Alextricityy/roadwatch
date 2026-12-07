@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Roadwatch.Core.Places;
 using Roadwatch.Core.Postcodes;
 using Roadwatch.Data;
 
@@ -10,6 +11,9 @@ public sealed record PlanRequest(double[][] Points);
 public sealed record SaveRouteRequest(double[][] Points, string? Name);
 
 public sealed record PostcodeRequest(string? Postcode);
+
+/// <summary>What's been typed, and where the map is ([lon, lat]) so nearer places come first.</summary>
+public sealed record PlaceSearchRequest(string? Query, double[]? Near);
 
 /// <summary>
 /// Drawing, saving and reading routes. There are no accounts: a saved route is reached with its secret token, sent
@@ -55,6 +59,32 @@ internal static class RouteEndpoints
             })
            .RequireRateLimiting("plan")
            .WithSummary("Where a postcode is ([lon, lat] of its centre), to start or end a route there. 404 if we don't have it.");
+
+        // POST for the same reason, and the map's centre with it: together they say a lot about where someone is.
+        api.MapPost("/places", async (PlaceSearchRequest body, Places places, Postcodes postcodes, HttpContext http, CancellationToken ct) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                if (body.Query is not { } query || query.Length > PlaceText.MaxQueryLength)
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["query"] = [$"Up to {PlaceText.MaxQueryLength} characters of a place's name or a postcode."] });
+                LonLat? near = null;
+                if (body.Near is not null)
+                {
+                    if (body.Near is not [var lon, var lat] || !double.IsFinite(lon) || !double.IsFinite(lat) || Math.Abs(lon) > 180 || Math.Abs(lat) > 90)
+                        return Results.ValidationProblem(new Dictionary<string, string[]> { ["near"] = ["[longitude, latitude], or leave it out."] });
+                    near = new LonLat(lon, lat);
+                }
+
+                // A full postcode is that postcode and nothing else.
+                if (Postcode.Normalise(query) is not null)
+                {
+                    var found = await postcodes.FindAsync(query, ct);
+                    return Results.Ok(new { Places = found is null ? [] : new[] { PlaceJson(found.Postcode, "Postcode", null, found.Point) } });
+                }
+                var matches = await places.SearchAsync(query, near, ct: ct);
+                return Results.Ok(new { Places = matches.Select(m => PlaceJson(m.Name, m.Kind, m.Detail, m.Point)) });
+            })
+           .RequireRateLimiting("search")
+           .WithSummary("Places whose name starts with what's typed (or a full postcode), nearest the map first, for the start or end of a route.");
 
         api.MapPost("/routes", async (SaveRouteRequest body, Router router, RouteStore store, CancellationToken ct) =>
             {
@@ -114,6 +144,9 @@ internal static class RouteEndpoints
             })
              .WithSummary("For each UK day from a date (default today), how many works are on the route, by worst impact.");
     }
+
+    private static object PlaceJson(string name, string kind, string? detail, LonLat p) =>
+        new { name, kind, detail, Point = new[] { p.Lon, p.Lat } };
 
     private static string Token(HttpRequest req) => req.Headers[TokenHeader].ToString();
 

@@ -139,6 +139,10 @@ export function App() {
   }, []);
 
   const onMove = useCallback((b: Bbox, v: View) => { setBbox(b); setView(v); }, []);
+  // Searches for a place look near the middle of the map, as it is when the search runs.
+  const viewNow = useRef(view);
+  viewNow.current = view;
+  const near = useCallback((): LonLat => [viewNow.current.lon, viewNow.current.lat], []);
 
   // Changing what the panel shows is a view transition: forward into a route, a work or the planner, back out.
   function openRoute(token: string | null) {
@@ -255,7 +259,7 @@ export function App() {
 
         <div className="sheet__body">
           {draft.drawing ? (
-            <RoutePlanner draft={draft} rules={rules} onSave={saveRoute} onCancel={cancelDrawing} onFound={showPoint} />
+            <RoutePlanner draft={draft} rules={rules} onSave={saveRoute} onCancel={cancelDrawing} onFound={showPoint} near={near} />
           ) : (
             <>
               {onRoute ? (
@@ -361,7 +365,8 @@ export function App() {
               <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>,
               from the Department for Transport's Street Manager. Contains OS data © Crown copyright and database right 2026.
               Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data ©
-              Crown copyright and database right 2026.
+              Crown copyright and database right 2026. Places from{' '}
+              <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, under the Open Database Licence.
             </p>
           </footer>
         </div>

@@ -26,7 +26,7 @@ export type RouteDraft = {
   setEnd: (s: Stop | null) => void;
   /** A click on the map: the start if there isn't one, else the destination, else a stop on the way. */
   addPoint: (p: LonLat) => void;
-  /** A point dragged on the map. A dragged end is no longer its postcode's centre. */
+  /** A point dragged on the map. A dragged end is no longer the place it was found as. */
   movePoint: (role: PointRole, via: number, p: LonLat) => void;
   removeVia: (index: number) => void;
   /** Saves the route; null if it couldn't be (the reason is in `saveError`). Drawing stops on success. */
@@ -34,7 +34,7 @@ export type RouteDraft = {
 };
 
 /**
- * A route being planned: its start and destination (typed as postcodes or clicked), stops on the way, the plan along
+ * A route being planned: its start and destination (found by name or postcode, or clicked), stops on the way, the plan along
  * roads (replanned as they change, briefly debounced, a newer plan cancelling an older one), and saving it.
  * `maxPoints` comes from the server; until it's known, the server's own check is the limit.
  */
@@ -89,13 +89,13 @@ export function useRouteDraft(maxPoints: number | undefined): RouteDraft {
     setStart,
     setEnd,
     addPoint: (p) => {
-      if (!start) setStart({ at: p, postcode: null });
-      else if (!end) setEnd({ at: p, postcode: null });
+      if (!start) setStart({ at: p, label: null });
+      else if (!end) setEnd({ at: p, label: null });
       else if (!full) setVia((v) => { const i = viaSlot(start.at, v, end.at, p); return [...v.slice(0, i), p, ...v.slice(i)]; });
     },
     movePoint: (role, i, p) => {
-      if (role === 'start') setStart({ at: p, postcode: null });
-      else if (role === 'end') setEnd({ at: p, postcode: null });
+      if (role === 'start') setStart({ at: p, label: null });
+      else if (role === 'end') setEnd({ at: p, label: null });
       else setVia((v) => v.map((q, j) => (j === i ? p : q)));
     },
     removeVia: (i) => setVia((v) => v.filter((_, j) => j !== i)),

@@ -3,8 +3,8 @@ import { addDays, daysBetween, isIsoDay, mondayOf, span, ukClock, ukDayOf, ukTod
 import { days, duration, miles } from './units';
 import { formatUrl, parseUrl, routeLink } from './url';
 import { eventLabel, titleCase, trafficManagementLabel } from './words';
-import type { LonLat } from './api';
-import { distance, normalisePostcode, rolesOf, viaSlot } from './route';
+import type { LonLat, Place } from './api';
+import { distance, placeKind, placeLabel, rolesOf, searchable, viaSlot } from './route';
 
 describe('dates', () => {
   it('knows the UK day whatever the browser zone', () => {
@@ -113,13 +113,21 @@ describe('words', () => {
 });
 
 describe('routes', () => {
-  it('reads postcodes however they are typed, like the server', () => {
-    expect(normalisePostcode('po30 1ae')).toBe('PO30 1AE');
-    expect(normalisePostcode('PO301AE')).toBe('PO30 1AE');
-    expect(normalisePostcode(' b1  1ay ')).toBe('B1 1AY');
-    expect(normalisePostcode('SW1A1AA')).toBe('SW1A 1AA');
-    expect(normalisePostcode('PO30')).toBeNull();
-    expect(normalisePostcode('Newport')).toBeNull();
+  it('searches once three letters or digits are typed, like the server', () => {
+    expect(searchable('mcd')).toBe(true);
+    expect(searchable("Mc'")).toBe(false);
+    expect(searchable('  b1 ')).toBe(false);
+    expect(searchable('B1 1AY')).toBe(true);
+    expect(searchable('Môn')).toBe(true);
+  });
+
+  it('says a found place with the town it is in', () => {
+    const mcdonalds: Place = { name: "McDonald's", kind: 'Fast food', detail: 'Newport', point: [-1.29529, 50.69871] };
+    const postcode: Place = { name: 'PO30 1AE', kind: 'Postcode', detail: null, point: [-1.2925, 50.6997] };
+    expect(placeLabel(mcdonalds)).toBe("McDonald's, Newport");
+    expect(placeKind(mcdonalds)).toBe('Fast food in Newport');
+    expect(placeLabel(postcode)).toBe('PO30 1AE');
+    expect(placeKind(postcode)).toBe('Postcode');
   });
 
   it('puts a stop on the way in the gap where it adds least distance', () => {

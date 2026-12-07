@@ -42,6 +42,9 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Information, Message = "Imported {Postcodes:N0} postcodes in {Seconds:N1}s")]
     public static partial void PostcodesImported(ILogger log, int postcodes, double seconds);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Imported {Places:N0} places ({OsPlaces:N0} from OS Open Names, {OsmPlaces:N0} from OpenStreetMap {Region}) in {Seconds:N1}s")]
+    public static partial void PlacesImported(ILogger log, int places, int osPlaces, int osmPlaces, string region, double seconds);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Planned the demo route '{Name}': {Km:N1} km, about {Minutes:N0} minutes")]
     public static partial void DemoPlanned(ILogger log, string name, double km, double minutes);
 

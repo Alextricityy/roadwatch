@@ -12,10 +12,12 @@ type Props = {
   onSave: (name: string | null) => void;
   onCancel: () => void;
   onFound: (at: LonLat) => void;
+  /** Where the map is now, so searches find nearer places first. */
+  near: () => LonLat | null;
 };
 
-/** Planning a route: start and destination as postcodes or clicks, stops on the way, then save it. */
-export function RoutePlanner({ draft, rules, onSave, onCancel, onFound }: Props) {
+/** Planning a route: start and destination found by name or postcode, or clicked; stops on the way; then save it. */
+export function RoutePlanner({ draft, rules, onSave, onCancel, onFound, near }: Props) {
   const [name, setName] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -31,7 +33,7 @@ export function RoutePlanner({ draft, rules, onSave, onCancel, onFound }: Props)
       <h2 id="planner-h" ref={heading} tabIndex={-1}>Plan your route</h2>
 
       <div className="planner__stops">
-        <StopField role="start" stop={draft.start} onSet={draft.setStart} onFound={onFound} />
+        <StopField role="start" stop={draft.start} onSet={draft.setStart} onFound={onFound} near={near} />
         {draft.via.length > 0 && (
           <ol className="vias" aria-label="Stops on the way">
             {draft.via.map((_, i) => (
@@ -45,11 +47,11 @@ export function RoutePlanner({ draft, rules, onSave, onCancel, onFound }: Props)
             ))}
           </ol>
         )}
-        <StopField role="end" stop={draft.end} onSet={draft.setEnd} onFound={onFound} />
+        <StopField role="end" stop={draft.end} onSet={draft.setEnd} onFound={onFound} near={near} />
       </div>
 
       <div className="planner__result" aria-live="polite">
-        {!both && <p className="muted">Type a postcode for each end, or click the map where you start and finish.</p>}
+        {!both && <p className="muted">Search for a place or postcode for each end, or click the map where you start and finish.</p>}
         {both && draft.planning && <p className="muted">Finding the roads…</p>}
         {both && !draft.planning && draft.plan && (
           <p className="planner__summary">
