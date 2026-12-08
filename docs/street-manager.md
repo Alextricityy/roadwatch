@@ -17,6 +17,21 @@ in the real data (the November 2026 permit archive) where it differs from the do
 Roadwatch builds on the archive first (milestone 1) and adds the live feed in milestone 4. Both go through the same
 ingest, which is idempotent and order-independent (ADR 0004), so they can overlap.
 
+## The live feed, as documented
+
+Not yet observed: these are DfT's [open data](https://department-for-transport-streetmanager.github.io/street-manager-docs/open-data/)
+page and its example subscriber, as of 2026-12-07. Check them against the first real messages.
+
+- Three topics, all in `eu-west-2`: `arn:aws:sns:eu-west-2:287813576808:prod-permit-topic`, `…:prod-activity-topic`
+  and `…:prod-section-58-topic`. There is no test topic: every subscription gets production events. An endpoint is
+  subscribed to all three; Roadwatch takes only the permit topic (ADR 0012).
+- The first message on each topic is a `SubscriptionConfirmation`; its `SubscribeURL` must be called within 3 days.
+- `SignatureVersion` is `1` (RSA with SHA-1); certificates come from `https://sns.eu-west-2.amazonaws.com/…pem`.
+- A notification's `Message` is the event JSON as a string, the same shape as an archive member. Its
+  `MessageAttributes` (`area`, `ha_org`, `activity_type`, `promoter_org`, `usrn`) are for SNS filter policies;
+  Roadwatch filters on the event's own `highway_authority_swa_code` instead.
+- The documentation's examples spell event types two ways (`WORK_START` and `work-start`). The archive uses capitals.
+
 ## Volume (permit topic, November 2026)
 
 - **1,028,446 events** in a 993 MB zip (ZIP64; every member deflated with a data descriptor). About 34,000 a day.

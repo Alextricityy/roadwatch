@@ -93,6 +93,7 @@ POST /api/routes  {"points": [...], "name": "Commute"}         save a route; the
 GET|DELETE /api/route                     (Route-Token header)  a saved route, or delete it
 GET /api/route/works?date=2026-11-16      (Route-Token header)  works on the route, each with how far along it is
 GET /api/route/days?from=2026-11-09       (Route-Token header)  works on the route per day
+POST /api/feed/street-manager             (SNS, signed)         DfT's live feed: permit events as they happen (ADR 0012)
 ```
 
 The demo route's token is `isle-of-wight-demo`.
@@ -159,8 +160,24 @@ other backups. The database container is `db-<same suffix>`.
 ```
 
 Restore saved routes: `docker exec -i <db> pg_restore -U roadwatch -d roadwatch --clean --if-exists -t routes < routes-<date>.dump`.
-Production loads the Isle of Wight (`2114`) until the live feed decides the area. Uptime Kuma on Phyrexia should
-watch `https://roadwatch.alexsell.co.uk/health`.
+Production loads the Isle of Wight (`2114`), in the monthly import and the live feed alike. Uptime Kuma on Phyrexia
+should watch `https://roadwatch.alexsell.co.uk/health`.
+
+#### The live feed
+
+Once the site is deployed, register for DfT's live feed ([ADR 0012](docs/adr/0012-live-feed-endpoint.md)):
+
+1. On DfT's [open data registration](https://www.gov.uk/guidance/find-and-use-roadworks-data) page, give the endpoint
+   `https://roadwatch.alexsell.co.uk/api/feed/street-manager` and accept the terms of use.
+2. SNS then posts a subscription confirmation for each of DfT's three topics. The API confirms the permit topic
+   itself and ignores the other two; this must happen **within 3 days**, so keep the site up. The API's log says
+   `Live feed: subscription to arn:aws:sns:eu-west-2:287813576808:prod-permit-topic confirmed`.
+3. Check events arrive: `/api/summary`'s `latestEvent` moves to minutes ago, and
+   `docker exec <db> psql -U roadwatch -c "select source, count(*), max(received_at) from events group by 1"` shows `live`.
+
+`LiveFeed__Authorities` (SWA codes, comma-separated; `compose.yaml` sets `LIVEFEED_AUTHORITIES`, default `2114`)
+chooses the areas kept; empty keeps all of England. The monthly import stays: it fills anything missed while the
+API was down. To stop the feed, ask DfT through its service desk.
 
 Sizes, from a rehearsal of exactly these steps on 2026-12-07 (November 2026, Isle of Wight): 2,385 events and 733
 works, a 202 MB database, a 777 MB download cache (OS Open Roads; the month's archive is deleted once imported). The
@@ -189,7 +206,8 @@ dotnet test
 1. ~~**Base:** solution, Aspire, PostGIS, CI, decision records; import a month of the archive.~~
 2. ~~**Works map:** React + MapLibre map of works in view, by day.~~
 3. ~~**Your route:** draw a route, buffer it into a corridor, see works on it by date. A public demo route.~~
-4. **Live feed:** the SNS endpoint with signature checks; deploy to the VPS; register with DfT.
+4. **Live feed:** ~~the SNS endpoint with signature checks~~ ([ADR 0012](docs/adr/0012-live-feed-endpoint.md)); deploy
+   to the VPS; register with DfT.
 5. **Alerts:** new works on your route, works starting tomorrow, and **overruns** (planned end passed, no "work stop").
 6. **Ship:** end-to-end tests, OpenAPI docs, write-up.
 

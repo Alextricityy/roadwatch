@@ -14,6 +14,9 @@ builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
 builder.Services.Configure<SavedRouteOptions>(builder.Configuration.GetSection("Routes"));
 builder.Services.AddHostedService<RouteExpiry>();
+builder.Services.Configure<LiveFeedOptions>(builder.Configuration.GetSection("LiveFeed"));
+builder.Services.AddSingleton<SnsCertificates>();
+builder.Services.AddHttpClient(SnsCertificates.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(30));
 
 // On the VPS, Coolify's Traefik is the only way in (the container publishes no port), so the client's address is
 // the one Traefik adds to X-Forwarded-For. Trust exactly that one hop, and only when configured: the container image
@@ -37,6 +40,9 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("save", ctx => PerClient(ctx, 20, TimeSpan.FromHours(1)));
     // Search as you type: a request every pause in typing, so a looser limit than planning.
     o.AddPolicy("search", ctx => PerClient(ctx, 180, TimeSpan.FromMinutes(1)));
+    // The live feed comes from SNS's many addresses, a few events a second at most; this only stops one sender
+    // making the API fetch certificates over and over.
+    o.AddPolicy("feed", ctx => PerClient(ctx, 600, TimeSpan.FromMinutes(1)));
 });
 
 var app = builder.Build();
@@ -115,6 +121,7 @@ api.MapGet("/days", async (string bbox, DateOnly? from, int? days, WorkQueries q
    .WithSummary("For each UK day from a date (default today), how many works in a map area are on the road, by worst impact.");
 
 api.MapRouteEndpoints();
+api.MapLiveFeed();
 
 // Unknown /api paths are 404s, not the web app.
 api.MapFallback(() => Results.NotFound());
