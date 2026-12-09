@@ -122,8 +122,19 @@ public sealed class SnsMessageTests : IDisposable
     [InlineData("https://user@sns.eu-west-2.amazonaws.com/cert.pem", false)]
     [InlineData("https://s3.eu-west-2.amazonaws.com/cert.pem", false)]
     [InlineData("https://sns.eu-west-2.amazonaws.com/cert.txt", false)]
+    [InlineData("https://sns.s3.amazonaws.com/cert.pem", false)]
+    [InlineData("https://sns.s3-eu-west-1.amazonaws.com/cert.pem", false)]
+    [InlineData("https://sns.execute-api.amazonaws.com/cert.pem", false)]
     public void Certificates_come_only_from_SNS(string url, bool trusted) =>
         Assert.Equal(trusted, SnsMessage.IsSnsCertificateUrl(new Uri(url)));
+
+    [Theory]
+    [InlineData("https://sns.eu-west-2.amazonaws.com/cert.pem", "arn:aws:sns:eu-west-2:287813576808:prod-permit-topic", true)]
+    [InlineData("https://SNS.EU-WEST-2.amazonaws.com/cert.pem", "arn:aws:sns:eu-west-2:287813576808:prod-permit-topic", true)]
+    [InlineData("https://sns.us-east-1.amazonaws.com/cert.pem", "arn:aws:sns:eu-west-2:287813576808:prod-permit-topic", false)]
+    [InlineData("https://sns.eu-west-2.amazonaws.com/cert.pem", "not an arn", false)]
+    public void The_certificate_host_must_be_in_the_topics_region(string url, string topic, bool trusted) =>
+        Assert.Equal(trusted, SnsMessage.IsInTopicRegion(new Uri(url), topic));
 
     [Theory]
     [InlineData("not json")]

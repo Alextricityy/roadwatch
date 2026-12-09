@@ -21,6 +21,12 @@ public sealed class Places(RoadwatchDb db)
     /// <summary>Words of a query beyond this are ignored.</summary>
     private const int MaxWords = 6;
 
+    /// <summary>
+    /// Words shorter than this are ignored: a one-letter word becomes a LIKE that matches much of the table, so a query
+    /// of several of them ("a e i o s t") would make Postgres rank most of the places for one anonymous request.
+    /// </summary>
+    private const int MinWordLength = 2;
+
     /// <summary>Two results with the same name closer than this are one place listed twice (by both sources, say).</summary>
     private const double SamePlaceMetres = 500;
 
@@ -97,7 +103,8 @@ public sealed class Places(RoadwatchDb db)
     {
         var key = PlaceText.Key(typed.Length > PlaceText.MaxQueryLength ? typed[..PlaceText.MaxQueryLength] : typed);
         if (key.Length < MinQueryLength) return [];
-        var words = key.Split(' ').Take(MaxWords).ToArray();
+        var words = key.Split(' ').Where(w => w.Length >= MinWordLength).Take(MaxWords).ToArray();
+        if (words.Length == 0) return [];
 
         var ps = new List<NpgsqlParameter> { new("q", key), new("prefix", key + "%"), new("take", limit * 4), new("parking", OsmPlaces.Parking) };
         // Keys are only letters, digits and spaces, so nothing in them means anything to LIKE.
