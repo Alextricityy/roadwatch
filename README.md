@@ -129,8 +129,8 @@ a reverse proxy (Coolify's Traefik on the VPS) is the only way in. Don't publish
 One Coolify "Docker Compose" resource from `compose.yaml` (ADR 0009) at `https://roadwatch.alexsell.co.uk`:
 
 - DNS: `A roadwatch.alexsell.co.uk` → the VPS's IP.
-- The repo is private: add Coolify's deploy key to it as a read-only deploy key, and use "Private Repository (with
-  Deploy Key)".
+- Source: "Public Repository" with `https://github.com/Alextricityy/roadwatch`, branch `main`. Coolify doesn't
+  redeploy on push from a public repo by itself: press Deploy, or add its deploy webhook to the repo on GitHub.
 - Variables: `POSTGRES_PASSWORD` (`openssl rand -hex 24`), and `NOINDEX=true` until launch, which keeps search
   engines out (`X-Robots-Tag` on every response and a robots.txt that disallows everything). Set it to `false` and
   redeploy to launch; robots.txt then keeps crawlers out of `/api/` only.
