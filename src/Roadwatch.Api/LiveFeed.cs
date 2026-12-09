@@ -112,6 +112,13 @@ internal static partial class LiveFeed
         if (request.Headers["x-amz-sns-message-type"] is { Count: > 0 } header && header.ToString() != message.Type)
             return Results.BadRequest();
 
+        var opts = options.Value;
+        // The signing certificate must come from SNS in the configured topic's region, not just any SNS-shaped host.
+        if (!SnsMessage.IsInTopicRegion(message.SigningCertUrl, opts.TopicArn))
+        {
+            NotSigned(log, message.MessageId);
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
         var cert = await certificates.GetAsync(message.SigningCertUrl, ct);
         if (cert is null || !message.IsSignedBy(cert))
         {
@@ -119,7 +126,6 @@ internal static partial class LiveFeed
             return Results.StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        var opts = options.Value;
         if (!string.Equals(message.TopicArn, opts.TopicArn, StringComparison.Ordinal))
         {
             // DfT subscribes the endpoint to its other topics too, and says to ignore what you don't want.

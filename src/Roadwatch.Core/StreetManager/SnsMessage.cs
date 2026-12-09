@@ -148,11 +148,22 @@ public sealed partial record SnsMessage
             && SnsHost().IsMatch(url.IdnHost);
     }
 
+    /// <summary>True if <paramref name="url"/> is SNS's own host for the region of <paramref name="topicArn"/>.</summary>
+    public static bool IsInTopicRegion(Uri url, string topicArn)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        var parts = (topicArn ?? "").Split(':');
+        return parts.Length >= 6 && parts[2] == "sns" && parts[3].Length > 0
+            && string.Equals(url.IdnHost, $"sns.{parts[3]}.amazonaws.com", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary><see cref="IsSnsUrl"/>, and the path names a certificate file.</summary>
     public static bool IsSnsCertificateUrl(Uri url) =>
         IsSnsUrl(url) && url.AbsolutePath.EndsWith(".pem", StringComparison.OrdinalIgnoreCase);
 
-    [GeneratedRegex(@"^sns\.[a-z0-9-]+\.amazonaws\.com$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // Only SNS's regional hosts (sns.eu-west-2.amazonaws.com): a looser label would also take hosts other AWS services
+    // serve for their customers, such as an S3 bucket named "sns" (sns.s3.amazonaws.com).
+    [GeneratedRegex(@"^sns\.[a-z]{2}(?:-[a-z]+)+-[0-9]+\.amazonaws\.com$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SnsHost();
 
     private static string Required(JsonElement r, string name) =>
