@@ -108,6 +108,7 @@ public sealed class PlaceTests(PostGis pg) : IAsyncLifetime
     [InlineData("ne")]
     [InlineData("'!")]
     [InlineData("zzzz")]
+    [InlineData("a e i o s t")]
     public async Task Short_or_unknown_text_finds_nothing(string typed) => Assert.Empty(await Search(typed, NewportIow));
 
     [Fact]
