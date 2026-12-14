@@ -67,8 +67,8 @@ with a throwaway certificate (`tests/Roadwatch.Core.Tests/SnsSigner.cs`, linked 
 **Event log + latest snapshot (ADR 0004).** Every permit event carries the whole permit. `events` stores each event
 verbatim keyed by `event_reference`; `works` holds one row per work reference with the snapshot from its newest event
 by `(event_time, event_reference)`. `EventIngestor` does this in one transaction using binary COPY into temp tables
-plus set-based upserts, so ingest is idempotent and order-independent. Keep it that way: the archive and the future
-live feed (milestone 4) overlap.
+plus set-based upserts, so ingest is idempotent and order-independent. Keep it that way: the archive and the live
+feed overlap.
 
 **Per-day impact from state history (ADR 0006).** `work_states` has one row per permit event (traffic management +
 impact from then on). A work's impact on a UK day is the worst state in force during that day, computed by the SQL
@@ -105,6 +105,10 @@ state, which survives `setData`: clear it there (`removeFeatureState`), or old h
 
 - Default local data is November 2026 for Isle of Wight (SWA code `2114`), set in
   `src/Roadwatch.AppHost/appsettings.json` (`Import:Month`, `Import:Authority`).
+- Production runs at `roadwatch.alexsell.co.uk` (Coolify on the VPS, deployed from `main` by pressing Deploy;
+  `NOINDEX=true` until launch). An empty `LiveFeed:Authorities` keeps all of England, and `compose.yaml`'s
+  `${LIVEFEED_AUTHORITIES-2114}` gives 2114 only when the variable is unset, so a blank Coolify variable keeps
+  everything (seen 2026-12-12: 67,130 works from 157 authorities).
 - The database image is `pgrouting/pgrouting:17-3.5-3.8.0` in both the AppHost and `tests/Roadwatch.Data.Tests/PostGis.cs`; change them together.
 - `PostGis.cs` is the one container fixture: `Roadwatch.Api.Tests` compiles it in by link, along with the fixture files. Tests share one migrated container (`PostGisGroup` collection) and call `ResetAsync()` (truncates all tables) first; add new tables to that TRUNCATE.
 - `Roadwatch.Api.Tests` runs the real API through `ApiFactory` (WebApplicationFactory) with a stand-in `index.html` web root. It asserts the HTTP contract; query logic is tested in the Data tests.

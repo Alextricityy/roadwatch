@@ -6,8 +6,9 @@ running late.
 It's built on the Department for Transport's [Street Manager](https://department-for-transport-streetmanager.github.io/street-manager-docs/open-data/)
 open data: every permit for street and road works in England, about a million events a month.
 
-> **Status: milestone 3 of 6.** Plan your route from place names, postcodes or the map and see the works on it, any day, from the archive. The live feed,
-> deployment and alerts are next. See the [roadmap](#roadmap).
+> **Status: milestone 4 of 6.** Plan your route from place names, postcodes or the map and see the works on it, any day.
+> It runs at roadwatch.alexsell.co.uk (not yet indexed by search engines) and takes DfT's live feed as well as the
+> monthly archive. Alerts are next. See the [roadmap](#roadmap).
 
 ![The demo route from Newport to Ventnor on Monday 16 November: five jobs along it in journey order, with the High
 Street closure in Godshill 5.7 miles in](docs/img/route.png)
@@ -17,7 +18,7 @@ Street closure in Godshill 5.7 miles in](docs/img/route.png)
 ```mermaid
 flowchart LR
   archive[(DfT monthly archive<br/>~1 GB zip / month)] -->|importer| ingest
-  live[DfT live feed<br/>SNS push] -.->|milestone 4| ingest
+  live[DfT live feed<br/>SNS push] -->|POST /api/feed| ingest
   subgraph PostgreSQL + PostGIS
     events[(events<br/>every event, verbatim)]
     works[(works<br/>latest snapshot per work)]
@@ -168,15 +169,18 @@ should watch `https://roadwatch.alexsell.co.uk/health`.
 Once the site is deployed, register for DfT's live feed ([ADR 0012](docs/adr/0012-live-feed-endpoint.md)):
 
 1. On DfT's [open data registration](https://www.gov.uk/guidance/find-and-use-roadworks-data) page, give the endpoint
-   `https://roadwatch.alexsell.co.uk/api/feed/street-manager` and accept the terms of use.
-2. SNS then posts a subscription confirmation for each of DfT's three topics. The API confirms the permit topic
-   itself and ignores the other two; this must happen **within 3 days**, so keep the site up. The API's log says
+   `https://roadwatch.alexsell.co.uk/api/feed/street-manager`, choose the **permit** topic only (the form lets you
+   pick topics; "Other" for the use) and accept the terms of use. Registered this way on 2026-12-09.
+2. SNS then posts a subscription confirmation. The API confirms the permit topic itself and ignores any other; this
+   must happen **within 3 days**, so keep the site up. The API's log says
    `Live feed: subscription to arn:aws:sns:eu-west-2:287813576808:prod-permit-topic confirmed`.
 3. Check events arrive: `/api/summary`'s `latestEvent` moves to minutes ago, and
    `docker exec <db> psql -U roadwatch -c "select source, count(*), max(received_at) from events group by 1"` shows `live`.
 
 `LiveFeed__Authorities` (SWA codes, comma-separated; `compose.yaml` sets `LIVEFEED_AUTHORITIES`, default `2114`)
-chooses the areas kept; empty keeps all of England. The monthly import stays: it fills anything missed while the
+chooses the areas kept; empty keeps all of England. The default applies only when the variable is unset: a
+variable that exists but is blank (as Coolify can leave one) is empty, so delete it rather than clear it. The monthly
+import stays: it fills anything missed while the
 API was down. To stop the feed, ask DfT through its service desk.
 
 Sizes, from a rehearsal of exactly these steps on 2026-12-07 (November 2026, Isle of Wight): 2,385 events and 733
@@ -206,8 +210,8 @@ dotnet test
 1. ~~**Base:** solution, Aspire, PostGIS, CI, decision records; import a month of the archive.~~
 2. ~~**Works map:** React + MapLibre map of works in view, by day.~~
 3. ~~**Your route:** draw a route, buffer it into a corridor, see works on it by date. A public demo route.~~
-4. **Live feed:** ~~the SNS endpoint with signature checks~~ ([ADR 0012](docs/adr/0012-live-feed-endpoint.md)); deploy
-   to the VPS; register with DfT.
+4. ~~**Live feed:** the SNS endpoint with signature checks ([ADR 0012](docs/adr/0012-live-feed-endpoint.md)); deploy
+   to the VPS; register with DfT.~~
 5. **Alerts:** new works on your route, works starting tomorrow, and **overruns** (planned end passed, no "work stop").
 6. **Ship:** end-to-end tests, OpenAPI docs, write-up.
 

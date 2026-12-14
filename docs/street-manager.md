@@ -19,12 +19,15 @@ ingest, which is idempotent and order-independent (ADR 0004), so they can overla
 
 ## The live feed, as documented
 
-Not yet observed: these are DfT's [open data](https://department-for-transport-streetmanager.github.io/street-manager-docs/open-data/)
-page and its example subscriber, as of 2026-12-07. Check them against the first real messages.
+These are DfT's [open data](https://department-for-transport-streetmanager.github.io/street-manager-docs/open-data/)
+page and its example subscriber, as of 2026-12-07. Roadwatch registered on 2026-12-09 and live events have arrived
+since (`/api/summary`'s `latestEvent` minutes old); the points below that haven't been checked against real
+messages yet are still marked as documented.
 
 - Three topics, all in `eu-west-2`: `arn:aws:sns:eu-west-2:287813576808:prod-permit-topic`, `…:prod-activity-topic`
-  and `…:prod-section-58-topic`. There is no test topic: every subscription gets production events. An endpoint is
-  subscribed to all three; Roadwatch takes only the permit topic (ADR 0012).
+  and `…:prod-section-58-topic`. There is no test topic: every subscription gets production events. The
+  registration form lets you choose topics (observed 2026-12-09): Roadwatch registered for the permit topic only,
+  and takes only that topic anyway (ADR 0012).
 - The first message on each topic is a `SubscriptionConfirmation`; its `SubscribeURL` must be called within 3 days.
 - `SignatureVersion` is `1` (RSA with SHA-1); certificates come from `https://sns.eu-west-2.amazonaws.com/…pem`.
 - A notification's `Message` is the event JSON as a string, the same shape as an archive member. Its
