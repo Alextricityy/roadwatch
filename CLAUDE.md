@@ -106,9 +106,9 @@ state, which survives `setData`: clear it there (`removeFeatureState`), or old h
 - Default local data is November 2026 for Isle of Wight (SWA code `2114`), set in
   `src/Roadwatch.AppHost/appsettings.json` (`Import:Month`, `Import:Authority`).
 - Production runs at `roadwatch.alexsell.co.uk` (Coolify on the VPS, deployed from `main` by pressing Deploy;
-  `NOINDEX=true` until launch). An empty `LiveFeed:Authorities` keeps all of England, and `compose.yaml`'s
-  `${LIVEFEED_AUTHORITIES-2114}` gives 2114 only when the variable is unset, so a blank Coolify variable keeps
-  everything (seen 2026-12-12: 67,130 works from 157 authorities).
+  `NOINDEX=true` until launch). An empty `LiveFeed:Authorities` keeps all of England, so `compose.yaml` uses
+  `${LIVEFEED_AUTHORITIES:-2114}`: with a plain `-`, Coolify's blank variable kept everything (160,971 works by
+  2026-12-21).
 - The database image is `pgrouting/pgrouting:17-3.5-3.8.0` in both the AppHost and `tests/Roadwatch.Data.Tests/PostGis.cs`; change them together.
 - `PostGis.cs` is the one container fixture: `Roadwatch.Api.Tests` compiles it in by link, along with the fixture files. Tests share one migrated container (`PostGisGroup` collection) and call `ResetAsync()` (truncates all tables) first; add new tables to that TRUNCATE.
 - `Roadwatch.Api.Tests` runs the real API through `ApiFactory` (WebApplicationFactory) with a stand-in `index.html` web root. It asserts the HTTP contract; query logic is tested in the Data tests.

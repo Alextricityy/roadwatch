@@ -178,9 +178,8 @@ Once the site is deployed, register for DfT's live feed ([ADR 0012](docs/adr/001
    `docker exec <db> psql -U roadwatch -c "select source, count(*), max(received_at) from events group by 1"` shows `live`.
 
 `LiveFeed__Authorities` (SWA codes, comma-separated; `compose.yaml` sets `LIVEFEED_AUTHORITIES`, default `2114`)
-chooses the areas kept; empty keeps all of England. The default applies only when the variable is unset: a
-variable that exists but is blank (as Coolify can leave one) is empty, so delete it rather than clear it. The monthly
-import stays: it fills anything missed while the
+chooses the areas kept. The API itself keeps all of England when it is empty, so `compose.yaml` turns a missing or
+blank variable into `2114` (Coolify leaves one blank). The monthly import stays: it fills anything missed while the
 API was down. To stop the feed, ask DfT through its service desk.
 
 Sizes, from a rehearsal of exactly these steps on 2026-12-07 (November 2026, Isle of Wight): 2,385 events and 733
