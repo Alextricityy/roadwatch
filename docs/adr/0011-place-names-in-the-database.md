@@ -67,5 +67,5 @@ database too.
 - The footer and README credit OpenStreetMap contributors (ODbL) alongside OS. Storing and searching the data is a
   "Produced Work" use; the table itself isn't published.
 - No addresses: England's address data isn't open. A house is found by its postcode and dragged on the map.
-- Matching is by word prefix only: no typo tolerance ("macdonalds" finds nothing). If that matters, trigram
-  similarity can be added as a fallback for queries with no prefix matches.
+- Matching is by word prefix. Added 2026-12-22: when nothing matches and five or more characters are typed, trigram
+  word similarity (`<%`, 0.6 or more) finds the nearest spelling, most alike first ("macdonalds" finds McDonald's).

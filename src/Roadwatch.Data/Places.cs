@@ -37,6 +37,11 @@ public sealed class Places(RoadwatchDb db)
     private const int ExactBoost = 4;
 
     /// <summary>
+    /// Shorter text than this isn't searched for by likeness: with so few trigrams, most of what's alike is noise.
+    /// </summary>
+    private const int MinFuzzyLength = 5;
+
+    /// <summary>
     /// Replaces every place with these, in one transaction. Searches wait while it runs (a few minutes, when the
     /// importer is asked to). Returns places loaded.
     /// </summary>
@@ -97,7 +102,8 @@ public sealed class Places(RoadwatchDb db)
     /// word in them, then places found by another name (a brand, an operator). Within each, nearest
     /// <paramref name="near"/> first, with settlements reaching further (a city 30 km away before a street 3 km away)
     /// and the exact name a little further (car parks a little less far); with no <paramref name="near"/>, the biggest
-    /// places first. A road listed in several sections by OS shows once.
+    /// places first. A road listed in several sections by OS shows once. When nothing matches, places spelt nearly like
+    /// what's typed ("macdonalds"), most alike first.
     /// </summary>
     public async Task<IReadOnlyList<PlaceMatch>> SearchAsync(string typed, LonLat? near, int limit = 8, CancellationToken ct = default)
     {
@@ -123,13 +129,21 @@ public sealed class Places(RoadwatchDb db)
         }
         else rank = $"-weight::float8 * CASE WHEN name_key = @q THEN {ExactBoost} ELSE 1 END";
 
-        var rows = await db.ReadAsync($"""
+        var rows = await FindAsync(inSearch, $"CASE WHEN name_key LIKE @prefix THEN 0 WHEN {inName} THEN 1 ELSE 2 END");
+        if (rows.Count == 0 && key.Length >= MinFuzzyLength)
+        {
+            // <% is pg_trgm's word similarity (0.6 or more), served by the same trigram index as the LIKEs. As with those,
+            // places alike by their own name come before places alike by another.
+            rows = await FindAsync("@q <% search", "round((10 * (1 - word_similarity(@q, search)))::numeric)::int + CASE WHEN @q <% name_key THEN 0 ELSE 10 END");
+        }
+
+        Task<List<(PlaceMatch Match, string Key, double E, double N)>> FindAsync(string where, string tier) => db.ReadAsync($"""
             WITH m AS (
               SELECT name, name_key, kind, locality, location,
-                     CASE WHEN name_key LIKE @prefix THEN 0 WHEN {inName} THEN 1 ELSE 2 END AS tier,
+                     {tier} AS tier,
                      {rank} AS rank
               FROM places
-              WHERE {inSearch}
+              WHERE {where}
               ORDER BY tier, rank, name
               LIMIT @take
             )
@@ -142,7 +156,7 @@ public sealed class Places(RoadwatchDb db)
             r => (Match: new PlaceMatch(r.GetString(0), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3),
                     new LonLat(Math.Round(r.GetDouble(4), 6), Math.Round(r.GetDouble(5), 6))),
                 Key: r.GetString(1), E: r.GetDouble(6), N: r.GetDouble(7)),
-            ct, [.. ps]);
+            ct, [.. ps.Select(p => p.Clone())]);
 
         // One place listed twice keeps its better-ranked listing, except that a shop beats its own car park (OSM
         // often names a car park after the shop it serves: "IKEA").
