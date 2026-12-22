@@ -104,11 +104,19 @@ public sealed class PlaceTests(PostGis pg) : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("macdonalds", "McDonald's")]
+    [InlineData("red funel", "Red Funnel")]
+    [InlineData("casnewyd", "Newport")]
+    public async Task A_misspelt_name_finds_the_nearest_spelling(string typed, string expected) =>
+        Assert.Equal(expected, (await Search(typed, NewportIow))[0].Name);
+
+    [Theory]
     [InlineData("")]
     [InlineData("ne")]
     [InlineData("'!")]
     [InlineData("zzzz")]
     [InlineData("a e i o s t")]
+    [InlineData("qwertyuiop")]
     public async Task Short_or_unknown_text_finds_nothing(string typed) => Assert.Empty(await Search(typed, NewportIow));
 
     [Fact]
