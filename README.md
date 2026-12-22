@@ -42,7 +42,8 @@ flowchart LR
 - **Routes are planned inside PostgreSQL** with pgRouting on the Ordnance Survey's open road network, so the points
   people draw and the places and postcodes they type (usually their home and work) never go to a third-party router or
   geocoder: postcodes come from OS Code-Point Open ([ADR 0010](docs/adr/0010-postcodes-in-the-database.md)), and place
-  names from OS Open Names and OpenStreetMap ([ADR 0011](docs/adr/0011-place-names-in-the-database.md)), all in the
+  names from OS Open Names and OpenStreetMap ([ADR 0011](docs/adr/0011-place-names-in-the-database.md), with
+  [ADR 0013](docs/adr/0013-nearest-spelling-in-place-search.md) for misspellings), all in the
   same database. A saved route is a secret link: only
   its hash is stored, and the link keeps the token after `#`, which browsers never send to a server
   ([ADR 0008](docs/adr/0008-routes-planned-in-the-database.md)).
